@@ -9,6 +9,35 @@ import { analyzeFoodPhotoFree, isFreeVisionReady, warmupFreeVision } from './fre
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function loadEnvFile(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return;
+    const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eq = line.indexOf('=');
+      if (eq <= 0) continue;
+      const key = line.slice(0, eq).trim();
+      let val = line.slice(eq + 1).trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      if (!process.env[key]) {
+        process.env[key] = val;
+      }
+    }
+  } catch {
+    // ignore env read errors
+  }
+}
+
+loadEnvFile(path.join(__dirname, '..', '.env'));
+loadEnvFile(path.join(__dirname, '.env'));
+
 const PORT = Number(process.env.PORT || process.env.ADMIN_PORT || 4000);
 const DEFAULT_PATH = path.join(__dirname, 'defaultConfig.json');
 const CONFIG_DIR = process.env.CONFIG_DIR ? path.resolve(process.env.CONFIG_DIR) : __dirname;
@@ -193,16 +222,13 @@ function readConfig() {
 }
 
 function sanitizePublicConfig(cfg, includeSecrets) {
-  if (includeSecrets) return cfg;
-  return {
-    ...cfg,
-    ai: {
-      geminiApiKey: '',
-      openrouterApiKey: '',
-      geminiModel: cfg.ai?.geminiModel || 'gemini-4-hydrogen',
-      hasServerKey: Boolean(cfg.ai?.hasServerKey),
-    },
+  const safeAi = {
+    geminiApiKey: includeSecrets ? String(cfg.ai?.geminiApiKey || '') : '',
+    openrouterApiKey: includeSecrets ? String(cfg.ai?.openrouterApiKey || '') : '',
+    geminiModel: cfg.ai?.geminiModel || 'gemini-4-hydrogen',
+    hasServerKey: Boolean(cfg.ai?.hasServerKey),
   };
+  return { ...cfg, ai: safeAi };
 }
 
 function writeConfig(next) {
@@ -333,11 +359,26 @@ function stripJsonFences(raw) {
     .trim();
 }
 
+function parseModelJson(raw) {
+  const cleaned = stripJsonFences(raw);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    }
+    throw new Error('Không đọc được JSON hợp lệ từ AI.');
+  }
+}
+
 async function callGemini(apiKey, model, input, structured, systemInstruction) {
   const modelsToTry =
     model === 'gemini-4-hydrogen'
-      ? ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']
-      : ['gemini-3.5-flash-lite'];
+      ? ['gemini-4-hydrogen', 'gemini-3.5-flash', 'gemini-3.5-flash-lite']
+      : ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+  const retryableStatuses = new Set([404, 429, 500, 502, 503, 504]);
 
   let lastError = null;
   for (const currentModel of modelsToTry) {
@@ -357,16 +398,28 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
       payload.system_instruction = systemInstruction;
     }
 
-    const res = await fetch(GEMINI_INTERACTIONS_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify(payload),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 22000);
+    let res;
+    let rawText = '';
+    try {
+      res = await fetch(GEMINI_INTERACTIONS_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      rawText = await res.text();
+    } catch (fetchErr) {
+      lastError = fetchErr;
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
 
-    const rawText = await res.text();
     let parsed = {};
     try {
       parsed = JSON.parse(rawText);
@@ -385,7 +438,7 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
     }
 
     lastError = new Error(parsed?.error?.message || `Gemini HTTP ${res.status}`);
-    if (res.status !== 429) {
+    if (!retryableStatuses.has(res.status)) {
       break;
     }
   }
@@ -834,12 +887,22 @@ const server = http.createServer(async (req, res) => {
         ],
       });
       if (resAi.ok) {
-        sendJson(res, 200, {
-          ok: true,
-          provider: resAi.provider,
-          data: JSON.parse(stripJsonFences(resAi.text)),
-        });
-        return;
+        try {
+          const parsedData = parseModelJson(resAi.text);
+          if (parsedData && Array.isArray(parsedData.items) && parsedData.items.length > 0) {
+            sendJson(res, 200, {
+              ok: true,
+              provider: resAi.provider,
+              data: parsedData,
+            });
+            return;
+          }
+        } catch (parseErr) {
+          console.warn(
+            '[Shared AI] JSON parse lỗi trên analyze-photo, chuyển sang Food-101 fallback:',
+            parseErr instanceof Error ? parseErr.message : String(parseErr)
+          );
+        }
       }
 
       // Priority 3: 0-key Free Shared Vision AI (Food-101 ONNX) for ALL users online
@@ -891,7 +954,7 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, {
         ok: true,
         provider: resAi.provider,
-        data: JSON.parse(stripJsonFences(resAi.text)),
+        data: parseModelJson(resAi.text),
       });
       return;
     }
@@ -923,7 +986,7 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, {
         ok: true,
         provider: resAi.provider,
-        data: JSON.parse(stripJsonFences(resAi.text)),
+        data: parseModelJson(resAi.text),
       });
       return;
     }
