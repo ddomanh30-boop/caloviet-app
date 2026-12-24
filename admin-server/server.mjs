@@ -373,6 +373,9 @@ function parseModelJson(raw) {
   }
 }
 
+const modelCooldownUntil = new Map();
+const MODEL_COOLDOWN_MS = 5 * 60 * 1000;
+
 async function callGemini(apiKey, model, input, structured, systemInstruction) {
   const modelsToTry =
     model === 'gemini-4-hydrogen'
@@ -381,7 +384,13 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
   const retryableStatuses = new Set([404, 429, 500, 502, 503, 504]);
 
   let lastError = null;
-  for (const currentModel of modelsToTry) {
+  for (let i = 0; i < modelsToTry.length; i++) {
+    const currentModel = modelsToTry[i];
+    const isLast = i === modelsToTry.length - 1;
+    if (!isLast && (modelCooldownUntil.get(currentModel) || 0) > Date.now()) {
+      continue;
+    }
+
     const payload = {
       model: currentModel,
       store: false,
@@ -398,8 +407,9 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
       payload.system_instruction = systemInstruction;
     }
 
+    const timeoutMs = currentModel === 'gemini-4-hydrogen' ? 9000 : 18000;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 22000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     let res;
     let rawText = '';
     try {
@@ -414,6 +424,8 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
       });
       rawText = await res.text();
     } catch (fetchErr) {
+      modelCooldownUntil.set(currentModel, Date.now() + MODEL_COOLDOWN_MS);
+      console.warn(`[Gemini] ${currentModel} timeout/err -> cooldown 5m`);
       lastError = fetchErr;
       continue;
     } finally {
@@ -438,6 +450,10 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
     }
 
     lastError = new Error(parsed?.error?.message || `Gemini HTTP ${res.status}`);
+    if (res.status === 429 || res.status === 503) {
+      modelCooldownUntil.set(currentModel, Date.now() + MODEL_COOLDOWN_MS);
+      console.warn(`[Gemini] ${currentModel} HTTP ${res.status} -> cooldown 5m`);
+    }
     if (!retryableStatuses.has(res.status)) {
       break;
     }
@@ -574,6 +590,12 @@ const server = http.createServer(async (req, res) => {
   const method = req.method || 'GET';
   const isGetOrHead = method === 'GET' || method === 'HEAD';
   const urlPath = (req.url || '/').split('?')[0];
+  const reqStart = Date.now();
+  if (urlPath.startsWith('/api/ai/') || urlPath === '/api/temp-video') {
+    res.on('finish', () => {
+      console.log(`[API] ${method} ${urlPath} -> ${res.statusCode} (${Date.now() - reqStart}ms)`);
+    });
+  }
 
   if (method === 'OPTIONS') {
     res.writeHead(204, {
@@ -1101,4 +1123,12 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`   → Pose Web:  http://localhost:${PORT}/pose-analyzer`);
   console.log(`   → File:      ${CONFIG_PATH}\n`);
   warmupFreeVision().catch(() => {});
+
+  const keepAliveUrl = String(process.env.PUBLIC_KEEPALIVE_URL || '').trim();
+  if (keepAliveUrl) {
+    console.log(`   → KeepAlive: ${keepAliveUrl} (mỗi 40s)\n`);
+    setInterval(() => {
+      fetch(keepAliveUrl).catch(() => {});
+    }, 40000).unref();
+  }
 });
