@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+admin-server/
+Dockerfile
+render.yaml
+DEPLOY_ONLINE.md
+.DS_Store
+*.log
+.git/

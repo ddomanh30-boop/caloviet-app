@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-24T06:39:49.662Z",
+  "presetId": "emerald-fresh",
+  "theme": {
+    "primary": "#10B981",
+    "primaryDark": "#059669",
+    "primarySoft": "#ECFDF5",
+    "primaryBorder": "#A7F3D0",
+    "background": "#F8FAFC",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F1F5F9",
+    "heroBg": "#E6F7F0",
+    "border": "#E2E8F0",
+    "divider": "#F1F5F9",
+    "text": "#0F172A",
+    "textSecondary": "#475569",
+    "textMuted": "#94A3B8",
+    "protein": "#6366F1",
+    "proteinSoft": "#EEF2FF",
+    "carb": "#F59E0B",
+    "carbSoft": "#FFFBEB",
+    "fat": "#F43F5E",
+    "fatSoft": "#FFF1F2",
+    "warning": "#D97706",
+    "warningSoft": "#FEF3C7",
+    "danger": "#EF4444",
+    "dangerSoft": "#FEE2E2",
+    "info": "#0EA5E9",
+    "infoSoft": "#E0F2FE",
+    "cardRadius": 20,
+    "buttonRadius": 14,
+    "fontScale": 1,
+    "density": "compact"
+  },
+  "content": {
+    "appName": "CaloViet",
+    "greetingPrefix": "Chào",
+    "heroTagline": "Theo dõi · Tập luyện · Thay đổi",
+    "dailyQuote": "Kỷ luật hôm nay, vóc dáng và sức mạnh ngày mai.",
+    "dailyQuoteAuthor": "Tiếp tục tiến lên!",
+    "onboardingTitle": "Thiết kế hành trình giảm cân vừa sức",
+    "onboardingSubtitle": "Chỉ mất 15 giây để tính ngân sách Calo, Đạm và lộ trình phù hợp với nhịp sống của bạn.",
+    "formCheckTitle": "Form Check ",
+    "formCheckSubtitle": "Quét khung xương, đo góc khớp, đếm rep & sửa lỗi ngay trên video",
+    "transparencyNote": "Calo Việt kết hợp AI tách từng thành phần, nút chỉnh nhanh khẩu phần/dầu mỡ và Adaptive TDEE để bạn giảm cân bền vững thay vì ám ảnh sai số nhỏ từng bữa.",
+    "tabLabels": {
+      "home": "Hôm nay",
+      "progress": "Tiến độ",
+      "scan": "Scan ",
+      "formCheck": "Form Check",
+      "profile": "Hồ sơ"
+    },
+    "buttons": {
+      "quickPhotoTitle": "Ảnh ",
+      "quickPhotoSub": "Chụp món",
+      "quickBarcodeTitle": "Mã vạch",
+      "quickBarcodeSub": "Đồ đóng gói",
+      "quickVoiceTitle": "Nói / Gõ",
+      "quickVoiceSub": "Tiếng Việt",
+      "waterMinus": "250 ml",
+      "waterPlus": "250 ml (1 ly)",
+      "addExercise": "Thêm",
+      "suggestSelect": "+ Chọn",
+      "scanLibraryTitle": "Tra kho 59+ món Việt & Món của tôi",
+      "scanLibrarySub": "Tìm không dấu nhanh, thêm món tự tạo hoặc món CMS",
+      "scanCapturePhoto": "Chụp ảnh",
+      "scanPickLibrary": "Thư viện",
+      "formCheckUpload": "Tải video tập luyện",
+      "profileUpdateWeight": "Cập nhật & tính lại",
+      "profileResetPlan": "Thiết lập lại toàn bộ kế hoạch",
+      "onboardingNext": "Tiếp tục",
+      "onboardingStart": "Bắt đầu hành trình"
+    }
+  },
+  "ux": {
+    "homeSections": [
+      {
+        "id": "nudge",
+        "enabled": true,
+        "label": "Nhắc cân nặng tuần"
+      },
+      {
+        "id": "dateStrip",
+        "enabled": true,
+        "label": "Thanh chọn 7 ngày"
+      },
+      {
+        "id": "dashboard",
+        "enabled": true,
+        "label": "Vòng Calo & Macro"
+      },
+      {
+        "id": "quickActions",
+        "enabled": true,
+        "label": "3 nút thao tác nhanh"
+      },
+      {
+        "id": "suggestions",
+        "enabled": true,
+        "label": "Gợi ý bữa tiếp theo"
+      },
+      {
+        "id": "water",
+        "enabled": true,
+        "label": "Theo dõi nước uống"
+      },
+      {
+        "id": "exercise",
+        "enabled": true,
+        "label": "Vận động & AI Form Check"
+      },
+      {
+        "id": "favorites",
+        "enabled": true,
+        "label": "Bữa ăn quen thuộc"
+      },
+      {
+        "id": "journal",
+        "enabled": true,
+        "label": "Nhật ký ăn uống"
+      },
+      {
+        "id": "quote",
+        "enabled": true,
+        "label": "Câu trích dẫn động lực"
+      }
+    ],
+    "progressSections": [
+      {
+        "id": "overallChart",
+        "enabled": true,
+        "label": "Biểu đồ tiến độ (Tuần/Tháng/Năm)"
+      },
+      {
+        "id": "kpiGrid",
+        "enabled": true,
+        "label": "Lưới 4 chỉ số KPI"
+      },
+      {
+        "id": "muscleFocus",
+        "enabled": true,
+        "label": "Nhóm cơ & Cân bằng tập"
+      },
+      {
+        "id": "achievements",
+        "enabled": true,
+        "label": "Huy chương & Câu nói"
+      },
+      {
+        "id": "formCheckBanner",
+        "enabled": true,
+        "label": "Thẻ AI Form Check"
+      },
+      {
+        "id": "weightLogger",
+        "enabled": true,
+        "label": "Ghi cân nặng & Biểu đồ"
+      },
+      {
+        "id": "adaptiveTdee",
+        "enabled": true,
+        "label": "Adaptive TDEE"
+      },
+      {
+        "id": "weeklyInsights",
+        "enabled": true,
+        "label": "Nhận xét tuần & AI Coach"
+      }
+    ],
+    "showBarcodeTab": true,
+    "showAiCoach": true
+  },
+  "ai": {
+    "geminiApiKey": "",
+    "geminiModel": "gemini-4-hydrogen",
+    "openrouterApiKey": ""
+  },
+  "managedFoods": [],
+  "achievements": [
+    {
+      "id": "ach-streak",
+      "icon": "👑",
+      "title": "Vua kỷ luật",
+      "subtitle": "Ghi chép 7 ngày liên tiếp",
+      "metric": "streak",
+      "target": 7
+    },
+    {
+      "id": "ach-burn",
+      "icon": "🔥",
+      "title": "Đốt cháy calo",
+      "subtitle": "Tiêu hao 1.500 kcal tập trong tuần",
+      "metric": "calories_burned",
+      "target": 1500
+    },
+    {
+      "id": "ach-workout",
+      "icon": "🎯",
+      "title": "Chinh phục mục tiêu",
+      "subtitle": "Hoàn thành 4 buổi tập trong tuần",
+      "metric": "workouts",
+      "target": 4
+    }
+  ]
+}

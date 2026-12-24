@@ -1,0 +1,542 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useAppConfig } from '../context/AppConfigContext';
+import { SHADOW } from '../theme/colors';
+import { ReminderSettings, UserProfile } from '../types';
+import { notify } from '../utils/dialog';
+import {
+  ACTIVITY_LABELS,
+  PACE_LABELS,
+  calculateUserPlan,
+  getTodayDateKey,
+} from '../utils/nutrition';
+
+interface ProfileScreenProps {
+  profile: UserProfile;
+  reminders: ReminderSettings;
+  onUpdateProfile: (next: UserProfile) => void;
+  onLogWeight: (dateKey: string, weightKg: number) => void;
+  onUpdateReminders: (next: ReminderSettings) => Promise<boolean>;
+  onResetOnboarding: () => void;
+}
+
+export function ProfileScreen({
+  profile,
+  reminders,
+  onUpdateProfile,
+  onLogWeight,
+  onUpdateReminders,
+  onResetOnboarding,
+}: ProfileScreenProps) {
+  const { theme, content } = useAppConfig();
+  const [newWeightText, setNewWeightText] = useState(String(profile.currentWeightKg));
+  const [reminderBusy, setReminderBusy] = useState(false);
+
+  useEffect(() => {
+    setNewWeightText(String(profile.currentWeightKg));
+  }, [profile.currentWeightKg]);
+
+  const handleUpdateWeight = () => {
+    const parsed = parseFloat(newWeightText.replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed < 35 || parsed > 200) {
+      notify('Cân nặng chưa hợp lệ', 'Vui lòng nhập số kg từ 35 đến 200.');
+      return;
+    }
+
+    const rounded = Math.round(parsed * 10) / 10;
+    const updated = calculateUserPlan({
+      name: profile.name,
+      gender: profile.gender,
+      age: profile.age,
+      heightCm: profile.heightCm,
+      currentWeightKg: rounded,
+      targetWeightKg: profile.targetWeightKg,
+      activityLevel: profile.activityLevel,
+      pace: profile.pace,
+    });
+    onUpdateProfile(updated);
+    onLogWeight(getTodayDateKey(), rounded);
+    notify(
+      'Đã cập nhật cân nặng',
+      `Ngân sách calo mới: ${updated.dailyCalorieTarget.toLocaleString('vi-VN')} kcal/ngày (${updated.proteinTargetG}g đạm). Đã lưu vào biểu đồ Tiến độ.`
+    );
+  };
+
+  const handleToggleReminder = async (key: keyof ReminderSettings, value: boolean) => {
+    if (Platform.OS === 'web') {
+      notify(
+        'Chỉ hỗ trợ trên điện thoại',
+        'Thông báo nhắc nhở hằng ngày hoạt động trên ứng dụng iOS / Android (Expo Go).'
+      );
+      return;
+    }
+
+    setReminderBusy(true);
+    const next = { ...reminders, [key]: value };
+    try {
+      const ok = await onUpdateReminders(next);
+      if (!ok) {
+        notify(
+          'Chưa cấp quyền thông báo',
+          'Vui lòng cho phép gửi thông báo trong Cài đặt điện thoại để bật nhắc nhở.'
+        );
+      }
+    } finally {
+      setReminderBusy(false);
+    }
+  };
+
+  return (
+    <ScrollView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Consumer profile header */}
+      <View
+        style={[
+          styles.heroCard,
+          SHADOW.card,
+          {
+            backgroundColor: theme.heroBg,
+            borderColor: theme.border,
+            borderRadius: theme.cardRadius,
+          },
+        ]}
+      >
+        <View style={[styles.avatarCircle, { backgroundColor: theme.primary }]}>
+          <Text style={styles.avatarText}>
+            {profile.name ? profile.name.slice(0, 1).toUpperCase() : 'C'}
+          </Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.heroName, { color: theme.text }]}>
+            {profile.name || 'Người dùng ' + content.appName}
+          </Text>
+          <Text style={[styles.heroSub, { color: theme.textSecondary }]}>
+            {profile.gender === 'male' ? 'Nam' : 'Nữ'} · {profile.age} tuổi · {profile.heightCm} cm
+          </Text>
+        </View>
+        <View style={[styles.goalChip, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Text style={[styles.goalChipText, { color: theme.primaryDark }]}>
+            {profile.currentWeightKg} → {profile.targetWeightKg} kg
+          </Text>
+        </View>
+      </View>
+
+      {/* Weight-loss plan card */}
+      <View
+        style={[
+          styles.card,
+          SHADOW.card,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            borderRadius: theme.cardRadius,
+          },
+        ]}
+      >
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <Ionicons name="fitness-outline" size={18} color={theme.primaryDark} />
+            <Text style={[styles.cardTitle, { color: theme.text }]}>
+              Kế hoạch giảm cân hiện tại
+            </Text>
+          </View>
+        </View>
+
+        <View
+          style={[
+            styles.planGrid,
+            { backgroundColor: theme.background, borderRadius: theme.buttonRadius },
+          ]}
+        >
+          <View style={styles.planCell}>
+            <Text style={[styles.planVal, { color: theme.text }]}>
+              {profile.dailyCalorieTarget.toLocaleString('vi-VN')}
+            </Text>
+            <Text style={[styles.planLabel, { color: theme.textSecondary }]}>
+              kcal / ngày
+            </Text>
+          </View>
+          <View style={styles.planCell}>
+            <Text style={[styles.planVal, { color: theme.protein }]}>
+              {profile.proteinTargetG}g
+            </Text>
+            <Text style={[styles.planLabel, { color: theme.textSecondary }]}>
+              Đạm mục tiêu
+            </Text>
+          </View>
+          <View style={styles.planCell}>
+            <Text style={[styles.planVal, { color: theme.text }]}>
+              {profile.targetWeightKg} kg
+            </Text>
+            <Text style={[styles.planLabel, { color: theme.textSecondary }]}>
+              Mục tiêu
+            </Text>
+          </View>
+        </View>
+
+        <View style={[styles.detailRow, { borderBottomColor: theme.divider }]}>
+          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            BMR / TDEE
+          </Text>
+          <Text style={[styles.detailVal, { color: theme.text }]}>
+            {profile.bmr} / {profile.tdee} kcal
+          </Text>
+        </View>
+        <View style={[styles.detailRow, { borderBottomColor: theme.divider }]}>
+          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Vận động
+          </Text>
+          <Text style={[styles.detailVal, { color: theme.text }]}>
+            {ACTIVITY_LABELS[profile.activityLevel].title}
+          </Text>
+        </View>
+        <View style={[styles.detailRow, { borderBottomColor: theme.divider }]}>
+          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>
+            Tốc độ
+          </Text>
+          <Text style={[styles.detailVal, { color: theme.text }]}>
+            {PACE_LABELS[profile.pace].title}
+          </Text>
+        </View>
+
+        <Text style={[styles.label, { color: theme.textSecondary, marginTop: 14 }]}>
+          Cập nhật cân nặng hiện tại (kg)
+        </Text>
+        <View style={styles.weightRow}>
+          <TextInput
+            style={[
+              styles.weightInput,
+              {
+                backgroundColor: theme.background,
+                borderColor: theme.border,
+                color: theme.text,
+                borderRadius: theme.buttonRadius,
+              },
+            ]}
+            value={newWeightText}
+            onChangeText={setNewWeightText}
+            keyboardType="decimal-pad"
+            placeholder="65"
+            placeholderTextColor={theme.textMuted}
+          />
+          <TouchableOpacity
+            style={[
+              styles.updateWeightBtn,
+              { backgroundColor: theme.primary, borderRadius: theme.buttonRadius },
+            ]}
+            onPress={handleUpdateWeight}
+          >
+            <Text style={styles.updateWeightText}>{content.buttons.profileUpdateWeight}</Text>
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity style={styles.resetBtn} onPress={onResetOnboarding}>
+          <Ionicons name="refresh-outline" size={16} color={theme.textSecondary} />
+          <Text style={[styles.resetBtnText, { color: theme.textSecondary }]}>
+            {content.buttons.profileResetPlan}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Reminders card */}
+      <View
+        style={[
+          styles.card,
+          SHADOW.card,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            borderRadius: theme.cardRadius,
+          },
+        ]}
+      >
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <Ionicons name="notifications-outline" size={18} color={theme.primaryDark} />
+            <Text style={[styles.cardTitle, { color: theme.text }]}>
+              Nhắc nhở hằng ngày
+            </Text>
+          </View>
+          {Platform.OS === 'web' && (
+            <View style={[styles.modeBadge, { backgroundColor: theme.surfaceAlt }]}>
+              <Text style={[styles.modeBadgeText, { color: theme.textSecondary }]}>
+                Chỉ mobile
+              </Text>
+            </View>
+          )}
+        </View>
+
+        <View style={[styles.switchRow, { borderBottomColor: theme.divider }]}>
+          <View style={styles.switchTextWrap}>
+            <Text style={[styles.switchTitle, { color: theme.text }]}>
+              Nhắc ghi bữa ăn
+            </Text>
+            <Text style={[styles.switchSub, { color: theme.textSecondary }]}>
+              7:30 sáng · 12:00 trưa · 18:30 tối
+            </Text>
+          </View>
+          <Switch
+            value={reminders.meals}
+            disabled={reminderBusy}
+            onValueChange={(v) => handleToggleReminder('meals', v)}
+            trackColor={{ false: theme.border, true: theme.primaryBorder }}
+            thumbColor={reminders.meals ? theme.primary : '#FFFFFF'}
+          />
+        </View>
+
+        <View style={[styles.switchRow, { borderBottomColor: theme.divider }]}>
+          <View style={styles.switchTextWrap}>
+            <Text style={[styles.switchTitle, { color: theme.text }]}>
+              Nhắc uống nước
+            </Text>
+            <Text style={[styles.switchSub, { color: theme.textSecondary }]}>
+              9:00 · 11:00 · 14:00 · 16:00 · 20:00
+            </Text>
+          </View>
+          <Switch
+            value={reminders.water}
+            disabled={reminderBusy}
+            onValueChange={(v) => handleToggleReminder('water', v)}
+            trackColor={{ false: theme.border, true: theme.primaryBorder }}
+            thumbColor={reminders.water ? theme.primary : '#FFFFFF'}
+          />
+        </View>
+
+        <View style={[styles.switchRow, { borderBottomWidth: 0 }]}>
+          <View style={styles.switchTextWrap}>
+            <Text style={[styles.switchTitle, { color: theme.text }]}>
+              Nhắc cân nặng buổi sáng
+            </Text>
+            <Text style={[styles.switchSub, { color: theme.textSecondary }]}>
+              7:00 mỗi sáng để theo dõi xu hướng chuẩn
+            </Text>
+          </View>
+          <Switch
+            value={reminders.weighIn}
+            disabled={reminderBusy}
+            onValueChange={(v) => handleToggleReminder('weighIn', v)}
+            trackColor={{ false: theme.border, true: theme.primaryBorder }}
+            thumbColor={reminders.weighIn ? theme.primary : '#FFFFFF'}
+          />
+        </View>
+      </View>
+
+      {/* Transparency Note */}
+      <View
+        style={[
+          styles.noteCard,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            borderRadius: theme.cardRadius,
+          },
+        ]}
+      >
+        <Text style={[styles.noteTitle, { color: theme.text }]}>
+          Minh bạch về độ chính xác calo
+        </Text>
+        <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+          {content.transparencyNote}
+        </Text>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  content: {
+    padding: 16,
+    paddingBottom: 34,
+  },
+  heroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 14,
+  },
+  avatarCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  heroName: {
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  heroSub: {
+    fontSize: 12.5,
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  goalChip: {
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  goalChipText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  card: {
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 14,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 10,
+  },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flex: 1,
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  modeBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  modeBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  switchTextWrap: {
+    flex: 1,
+  },
+  switchTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  switchSub: {
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  planGrid: {
+    flexDirection: 'row',
+    paddingVertical: 12,
+    marginBottom: 12,
+  },
+  planCell: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  planVal: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  planLabel: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 7,
+    borderBottomWidth: 1,
+  },
+  detailLabel: {
+    fontSize: 13,
+  },
+  detailVal: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  weightRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  weightInput: {
+    width: 90,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  updateWeightBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  updateWeightText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  resetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 14,
+    paddingVertical: 8,
+  },
+  resetBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  noteCard: {
+    padding: 15,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  noteTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+  noteText: {
+    fontSize: 12.5,
+    lineHeight: 19,
+  },
+});

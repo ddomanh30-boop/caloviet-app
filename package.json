@@ -1,0 +1,44 @@
+{
+  "name": "caloviet-app",
+  "version": "1.0.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "admin": "node admin-server/server.mjs",
+    "build:web": "npx expo export --platform web --output-dir admin-server/app-dist",
+    "start:prod": "node admin-server/server.mjs",
+    "build:apk": "npx --yes eas-cli build -p android --profile preview",
+    "build:aab": "npx --yes eas-cli build -p android --profile production"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.19",
+    "@expo/vector-icons": "^15.0.2",
+    "@mediapipe/tasks-vision": "^0.10.14",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "^58.1.5",
+    "expo-audio": "~58.0.12",
+    "expo-camera": "~58.0.15",
+    "expo-file-system": "~58.0.18",
+    "expo-haptics": "~58.0.8",
+    "expo-image-picker": "~58.0.10",
+    "expo-notifications": "~58.1.12",
+    "expo-status-bar": "~58.0.6",
+    "expo-video": "~58.0.14",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

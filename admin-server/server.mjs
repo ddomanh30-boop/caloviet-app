@@ -1,0 +1,814 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT || process.env.ADMIN_PORT || 4000);
+const DEFAULT_PATH = path.join(__dirname, 'defaultConfig.json');
+const CONFIG_DIR = process.env.CONFIG_DIR ? path.resolve(process.env.CONFIG_DIR) : __dirname;
+const CONFIG_PATH = path.join(CONFIG_DIR, 'config.json');
+const INDEX_HTML_PATH = path.join(__dirname, 'public', 'index.html');
+const APP_DIST_DIR = path.join(__dirname, 'app-dist');
+const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || '').trim();
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+  '.map': 'application/json; charset=utf-8',
+};
+
+const GEMINI_INTERACTIONS_URL =
+  'https://generativelanguage.googleapis.com/v1/interactions';
+const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
+
+const MEAL_SYSTEM_INSTRUCTION = `Bạn là chuyên gia dinh dưỡng Việt Nam thực tế, thân thiện, phục vụ người dùng Việt Nam (giảm cân, giữ dáng và tăng cơ).
+Nhiệm vụ của bạn:
+1. Tách bữa ăn thành TỪNG thành phần riêng biệt rõ ràng (món Việt hoặc món Âu) để người dùng chỉnh khẩu phần hoặc xóa món không ăn.
+2. Tham chiếu giá trị dinh dưỡng thực tế theo Viện Dinh dưỡng Việt Nam và USDA. Đảm bảo calories xấp xỉ (4*protein + 4*carbs + 9*fat).
+3. Đặt oilSensitive = true cho món chiên, xào, nướng có phết dầu/bơ/mật ong, kho nhiều mỡ, sốt béo (mỡ hành, mayo, kem tươi, phô mai, cốt dừa).
+4. Nếu có audio, ghi câu người dùng nói vào trường transcript.
+5. Viết mealTip ngắn gọn (1–2 câu tiếng Việt), tích cực, thiết thực.
+6. Viết confidenceNote ngắn gọn (1 câu tiếng Việt) trung thực về phần dễ lệch.
+Luôn trả lời bằng JSON hợp lệ theo schema.`;
+
+const MEAL_ANALYSIS_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['dishTitle', 'items', 'mealTip', 'confidenceNote'],
+  properties: {
+    dishTitle: { type: 'string' },
+    transcript: { type: 'string' },
+    mealTip: { type: 'string' },
+    confidenceNote: { type: 'string' },
+    items: {
+      type: 'array',
+      minItems: 1,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'name',
+          'grams',
+          'calories',
+          'protein',
+          'carbs',
+          'fat',
+          'cookingMethod',
+          'oilSensitive',
+        ],
+        properties: {
+          name: { type: 'string' },
+          grams: { type: 'number' },
+          calories: { type: 'number' },
+          protein: { type: 'number' },
+          carbs: { type: 'number' },
+          fat: { type: 'number' },
+          cookingMethod: { type: 'string' },
+          oilSensitive: { type: 'boolean' },
+        },
+      },
+    },
+  },
+};
+
+function ensureConfigFile() {
+  if (!fs.existsSync(CONFIG_DIR)) {
+    fs.mkdirSync(CONFIG_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(CONFIG_PATH)) {
+    fs.copyFileSync(DEFAULT_PATH, CONFIG_PATH);
+  }
+}
+
+function readDefaultConfig() {
+  return JSON.parse(fs.readFileSync(DEFAULT_PATH, 'utf8'));
+}
+
+function mergeWithDefaults(current) {
+  const def = readDefaultConfig();
+  const geminiKey =
+    typeof current.ai?.geminiApiKey === 'string'
+      ? current.ai.geminiApiKey
+      : def.ai.geminiApiKey;
+  const openrouterKey =
+    typeof current.ai?.openrouterApiKey === 'string'
+      ? current.ai.openrouterApiKey
+      : def.ai.openrouterApiKey || '';
+
+  return {
+    ...def,
+    ...current,
+    theme: { ...def.theme, ...(current.theme || {}) },
+    content: {
+      ...def.content,
+      ...(current.content || {}),
+      tabLabels: {
+        home: current.content?.tabLabels?.home ?? def.content.tabLabels.home,
+        progress: current.content?.tabLabels?.progress ?? def.content.tabLabels.progress,
+        scan: current.content?.tabLabels?.scan ?? def.content.tabLabels.scan,
+        formCheck: current.content?.tabLabels?.formCheck ?? def.content.tabLabels.formCheck,
+        profile: current.content?.tabLabels?.profile ?? def.content.tabLabels.profile,
+      },
+      buttons: {
+        ...def.content.buttons,
+        ...(current.content?.buttons || {}),
+      },
+    },
+    ux: {
+      ...def.ux,
+      ...(current.ux || {}),
+      homeSections:
+        Array.isArray(current.ux?.homeSections) && current.ux.homeSections.length > 0
+          ? current.ux.homeSections
+          : def.ux.homeSections,
+      progressSections:
+        Array.isArray(current.ux?.progressSections) && current.ux.progressSections.length > 0
+          ? current.ux.progressSections
+          : def.ux.progressSections,
+    },
+    ai: {
+      geminiApiKey: geminiKey,
+      geminiModel:
+        current.ai?.geminiModel === 'gemini-3.5-flash-lite'
+          ? 'gemini-3.5-flash-lite'
+          : 'gemini-4-hydrogen',
+      openrouterApiKey: openrouterKey,
+      hasServerKey: Boolean(
+        (process.env.GEMINI_API_KEY || geminiKey || '').trim() ||
+          (process.env.OPENROUTER_API_KEY || openrouterKey || '').trim()
+      ),
+    },
+    managedFoods: Array.isArray(current.managedFoods) ? current.managedFoods : [],
+    achievements:
+      Array.isArray(current.achievements) && current.achievements.length > 0
+        ? current.achievements
+        : def.achievements,
+  };
+}
+
+function readConfig() {
+  ensureConfigFile();
+  const raw = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+  return mergeWithDefaults(raw);
+}
+
+function sanitizePublicConfig(cfg, includeSecrets) {
+  if (includeSecrets) return cfg;
+  return {
+    ...cfg,
+    ai: {
+      geminiApiKey: '',
+      openrouterApiKey: '',
+      geminiModel: cfg.ai?.geminiModel || 'gemini-4-hydrogen',
+      hasServerKey: Boolean(cfg.ai?.hasServerKey),
+    },
+  };
+}
+
+function writeConfig(next) {
+  const merged = mergeWithDefaults(next);
+  const { hasServerKey: _ignore, ...aiPersist } = merged.ai;
+  const stamped = {
+    ...merged,
+    ai: aiPersist,
+    version: 1,
+    updatedAt: new Date().toISOString(),
+  };
+  fs.writeFileSync(CONFIG_PATH, JSON.stringify(stamped, null, 2), 'utf8');
+  return mergeWithDefaults(stamped);
+}
+
+function isAdminAuthorized(req) {
+  if (!ADMIN_PASSWORD) return true;
+  const auth = req.headers.authorization || '';
+  if (!auth.startsWith('Basic ')) return false;
+  const decoded = Buffer.from(auth.slice(6), 'base64').toString('utf8');
+  const sep = decoded.indexOf(':');
+  const pass = sep >= 0 ? decoded.slice(sep + 1) : decoded;
+  const a = Buffer.from(pass);
+  const b = Buffer.from(ADMIN_PASSWORD);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function requireAdminAuth(req, res) {
+  if (isAdminAuthorized(req)) return true;
+  res.writeHead(401, {
+    'WWW-Authenticate': 'Basic realm="CaloViet Admin CMS"',
+    'Content-Type': 'text/plain; charset=utf-8',
+  });
+  res.end('Vui lòng đăng nhập để truy cập trang quản trị CaloViệt CMS.');
+  return false;
+}
+
+function sendJson(res, status, data) {
+  const body = JSON.stringify(data, null, 2);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function readRequestBody(req, maxBytes = 2 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(new Error(`Payload quá lớn (>${Math.round(maxBytes / (1024 * 1024))}MB).`));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function normalizeText(input) {
+  return String(input || '')
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractInteractionText(data) {
+  if (Array.isArray(data?.steps)) {
+    const modelSteps = data.steps.filter((s) => s.type === 'model_output');
+    if (modelSteps.length > 0) {
+      const last = modelSteps[modelSteps.length - 1];
+      const texts = (last.content || [])
+        .filter((p) => p.type === 'text' && typeof p.text === 'string')
+        .map((p) => p.text);
+      if (texts.length > 0) return texts.join('\n').trim();
+    }
+  }
+  if (Array.isArray(data?.outputs)) {
+    const fallback = data.outputs
+      .filter((p) => p.type === 'text' && typeof p.text === 'string')
+      .map((p) => p.text)
+      .join('\n')
+      .trim();
+    if (fallback) return fallback;
+  }
+  return '';
+}
+
+function stripJsonFences(raw) {
+  return String(raw || '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+}
+
+async function callGemini(apiKey, model, input, structured, systemInstruction) {
+  const modelsToTry =
+    model === 'gemini-4-hydrogen'
+      ? ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']
+      : ['gemini-3.5-flash-lite'];
+
+  let lastError = null;
+  for (const currentModel of modelsToTry) {
+    const payload = {
+      model: currentModel,
+      store: false,
+      input,
+    };
+    if (structured) {
+      payload.system_instruction = systemInstruction || MEAL_SYSTEM_INSTRUCTION;
+      payload.response_format = {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: MEAL_ANALYSIS_SCHEMA,
+      };
+    } else if (systemInstruction) {
+      payload.system_instruction = systemInstruction;
+    }
+
+    const res = await fetch(GEMINI_INTERACTIONS_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const rawText = await res.text();
+    let parsed = {};
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      lastError = new Error(`Gemini HTTP ${res.status}`);
+      continue;
+    }
+
+    if (res.ok) {
+      const out = extractInteractionText(parsed);
+      if (out) {
+        return { text: out, provider: `Gemini (${currentModel})` };
+      }
+      lastError = new Error('Gemini không trả về nội dung.');
+      continue;
+    }
+
+    lastError = new Error(parsed?.error?.message || `Gemini HTTP ${res.status}`);
+    if (res.status !== 429) {
+      break;
+    }
+  }
+  throw lastError || new Error('Không gọi được Gemini API.');
+}
+
+async function callOpenRouter(apiKey, messages, structured) {
+  const body = {
+    model: 'openrouter/free',
+    messages,
+  };
+  if (structured) {
+    body.response_format = { type: 'json_object' };
+  }
+  const res = await fetch(OPENROUTER_CHAT_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify(body),
+  });
+  const parsed = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(parsed?.error?.message || `OpenRouter HTTP ${res.status}`);
+  }
+  const text = parsed?.choices?.[0]?.message?.content;
+  if (!text) throw new Error('OpenRouter không trả về nội dung.');
+  return { text: String(text).trim(), provider: 'OpenRouter Free' };
+}
+
+async function runSharedAi({
+  geminiInput,
+  openrouterMessages,
+  structured,
+  systemInstruction,
+}) {
+  const cfg = readConfig();
+  const geminiKey = String(process.env.GEMINI_API_KEY || cfg.ai?.geminiApiKey || '').trim();
+  const openrouterKey = String(
+    process.env.OPENROUTER_API_KEY || cfg.ai?.openrouterApiKey || ''
+  ).trim();
+  const preferredModel = cfg.ai?.geminiModel || 'gemini-4-hydrogen';
+
+  if (!geminiKey && !openrouterKey) {
+    return { ok: false, code: 'NO_SERVER_KEY' };
+  }
+
+  let geminiError = null;
+  if (geminiKey) {
+    try {
+      const result = await callGemini(
+        geminiKey,
+        preferredModel,
+        geminiInput,
+        structured,
+        systemInstruction
+      );
+      return { ok: true, ...result };
+    } catch (err) {
+      geminiError = err;
+    }
+  }
+
+  if (openrouterKey && openrouterMessages) {
+    try {
+      const result = await callOpenRouter(openrouterKey, openrouterMessages, structured);
+      return { ok: true, ...result };
+    } catch (err) {
+      return {
+        ok: false,
+        code: 'PROVIDER_ERROR',
+        error: err instanceof Error ? err.message : 'Lỗi AI dự phòng.',
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    code: 'PROVIDER_ERROR',
+    error: geminiError instanceof Error ? geminiError.message : 'Không gọi được AI.',
+  };
+}
+
+function serveAppIndexHtml(res) {
+  const appIndex = path.join(APP_DIST_DIR, 'index.html');
+  if (!fs.existsSync(appIndex)) return false;
+  const cfg = readConfig();
+  const appName = String(cfg.content?.appName || 'CaloViệt').replace(/[<>"']/g, '');
+  const themeColor = String(cfg.theme?.primary || '#10B981').replace(/[<>"']/g, '');
+  let html = fs.readFileSync(appIndex, 'utf8');
+  if (!html.includes('rel="manifest"')) {
+    const pwaTags = [
+      `<link rel="manifest" href="/manifest.json" />`,
+      `<meta name="theme-color" content="${themeColor}" />`,
+      `<meta name="apple-mobile-web-app-capable" content="yes" />`,
+      `<meta name="apple-mobile-web-app-title" content="${appName}" />`,
+      `<meta name="mobile-web-app-capable" content="yes" />`,
+    ].join('\n    ');
+    html = html.replace('</head>', `    ${pwaTags}\n  </head>`);
+  }
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(html);
+  return true;
+}
+
+function serveStaticAppFile(urlPath, res) {
+  const safeRel = path.normalize(decodeURIComponent(urlPath)).replace(/^(\.\.[/\\])+/, '');
+  const filePath = path.join(APP_DIST_DIR, safeRel);
+  if (!filePath.startsWith(APP_DIST_DIR)) return false;
+  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) return false;
+
+  const ext = path.extname(filePath).toLowerCase();
+  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const cacheControl = urlPath.startsWith('/_expo/static/')
+    ? 'public, max-age=31536000, immutable'
+    : 'public, max-age=3600';
+
+  res.writeHead(200, {
+    'Content-Type': contentType,
+    'Cache-Control': cacheControl,
+  });
+  fs.createReadStream(filePath).pipe(res);
+  return true;
+}
+
+ensureConfigFile();
+
+const server = http.createServer(async (req, res) => {
+  const method = req.method || 'GET';
+  const isGetOrHead = method === 'GET' || method === 'HEAD';
+  const urlPath = (req.url || '/').split('?')[0];
+
+  if (method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    });
+    res.end();
+    return;
+  }
+
+  try {
+    if (urlPath === '/api/health' && isGetOrHead) {
+      const cfg = readConfig();
+      sendJson(res, 200, {
+        ok: true,
+        updatedAt: cfg.updatedAt,
+        appName: cfg.content?.appName,
+        hasServerKey: cfg.ai?.hasServerKey,
+        webBundleReady: fs.existsSync(path.join(APP_DIST_DIR, 'index.html')),
+        adminProtected: Boolean(ADMIN_PASSWORD),
+      });
+      return;
+    }
+
+    if (urlPath === '/manifest.json' && method === 'GET') {
+      const cfg = readConfig();
+      const name = cfg.content?.appName || 'CaloViệt';
+      sendJson(res, 200, {
+        name,
+        short_name: name,
+        description: cfg.content?.heroTagline || 'Quét calo & kiểm tra form tập luyện bằng AI',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'portrait',
+        theme_color: cfg.theme?.primary || '#10B981',
+        background_color: cfg.theme?.background || '#F6F5F0',
+        icons: [],
+      });
+      return;
+    }
+
+    if (urlPath === '/api/config' && method === 'GET') {
+      const includeSecrets = !ADMIN_PASSWORD || isAdminAuthorized(req);
+      sendJson(res, 200, sanitizePublicConfig(readConfig(), includeSecrets));
+      return;
+    }
+
+    if (urlPath === '/api/config' && method === 'PUT') {
+      if (!requireAdminAuth(req, res)) return;
+      const raw = await readRequestBody(req);
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || !parsed.theme || !parsed.content || !parsed.ux) {
+        sendJson(res, 400, { error: 'Thiếu trường theme / content / ux trong cấu hình.' });
+        return;
+      }
+      // Preserve existing server keys if client sent masked empty strings under ADMIN_PASSWORD
+      if (ADMIN_PASSWORD) {
+        const existing = readConfig();
+        parsed.ai = {
+          ...(parsed.ai || {}),
+          geminiApiKey: parsed.ai?.geminiApiKey || existing.ai?.geminiApiKey || '',
+          openrouterApiKey: parsed.ai?.openrouterApiKey || existing.ai?.openrouterApiKey || '',
+        };
+      }
+      const saved = writeConfig(parsed);
+      console.log(`[Admin Studio] Config saved at ${saved.updatedAt} (preset: ${saved.presetId})`);
+      sendJson(res, 200, saved);
+      return;
+    }
+
+    if (urlPath === '/api/config/reset' && method === 'POST') {
+      if (!requireAdminAuth(req, res)) return;
+      const def = readDefaultConfig();
+      const saved = writeConfig(def);
+      console.log(`[Admin Studio] Config reset to default at ${saved.updatedAt}`);
+      sendJson(res, 200, saved);
+      return;
+    }
+
+    if (urlPath === '/api/foods/auto-add' && method === 'POST') {
+      const raw = await readRequestBody(req);
+      const body = JSON.parse(raw || '{}');
+      const incoming = Array.isArray(body.foods) ? body.foods : [];
+      if (incoming.length === 0) {
+        sendJson(res, 200, { ok: true, added: 0 });
+        return;
+      }
+
+      const current = readConfig();
+      const existingKeys = new Set(
+        current.managedFoods.map((f) => normalizeText(f.name)).filter(Boolean)
+      );
+      const toAdd = [];
+      for (const f of incoming) {
+        const key = normalizeText(f?.name);
+        if (!key || key.length < 2 || existingKeys.has(key)) continue;
+        existingKeys.add(key);
+        toAdd.push({
+          id: String(f.id || `scan-${Date.now()}-${toAdd.length}`),
+          name: String(f.name).trim(),
+          aliases: Array.isArray(f.aliases) && f.aliases.length > 0 ? f.aliases : [key],
+          category: f.category || 'custom',
+          unitLabel: String(f.unitLabel || '1 phần'),
+          defaultGrams: Math.max(10, Math.round(Number(f.defaultGrams) || 150)),
+          calories: Math.max(1, Math.round(Number(f.calories) || 0)),
+          protein: Math.max(0, Math.round((Number(f.protein) || 0) * 10) / 10),
+          carbs: Math.max(0, Math.round((Number(f.carbs) || 0) * 10) / 10),
+          fat: Math.max(0, Math.round((Number(f.fat) || 0) * 10) / 10),
+          oilSensitive: Boolean(f.oilSensitive),
+          emoji: String(f.emoji || '🍽️'),
+          description: String(f.description || 'Tự động thêm từ AI Scan.'),
+        });
+      }
+
+      if (toAdd.length > 0) {
+        current.managedFoods = [...toAdd, ...current.managedFoods];
+        writeConfig(current);
+        console.log(`[Auto-Learn] Added ${toAdd.length} scanned food(s) to managedFoods.`);
+      }
+      sendJson(res, 200, { ok: true, added: toAdd.length, foods: toAdd });
+      return;
+    }
+
+    if (urlPath === '/api/ai/analyze-photo' && method === 'POST') {
+      const raw = await readRequestBody(req, 15 * 1024 * 1024);
+      const { base64Image, mimeType } = JSON.parse(raw || '{}');
+      if (!base64Image) {
+        sendJson(res, 400, { ok: false, error: 'Thiếu dữ liệu ảnh.' });
+        return;
+      }
+      const safeMime =
+        mimeType === 'image/png' || mimeType === 'image/webp' ? mimeType : 'image/jpeg';
+      const prompt =
+        'Phân tích ảnh bữa ăn này (món Việt hoặc món Âu) hoặc bảng thành phần dinh dưỡng. Tách từng thành phần rõ ràng, ước lượng gram/calo/macro và trả về đúng JSON schema.';
+      const resAi = await runSharedAi({
+        structured: true,
+        geminiInput: [
+          { type: 'text', text: prompt },
+          { type: 'image', data: base64Image, mime_type: safeMime },
+        ],
+        openrouterMessages: [
+          { role: 'system', content: MEAL_SYSTEM_INSTRUCTION },
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              { type: 'image_url', image_url: { url: `data:${safeMime};base64,${base64Image}` } },
+            ],
+          },
+        ],
+      });
+      if (!resAi.ok) {
+        sendJson(res, 200, resAi);
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        provider: resAi.provider,
+        data: JSON.parse(stripJsonFences(resAi.text)),
+      });
+      return;
+    }
+
+    if (urlPath === '/api/ai/analyze-text' && method === 'POST') {
+      const raw = await readRequestBody(req);
+      const { text } = JSON.parse(raw || '{}');
+      if (!text || !String(text).trim()) {
+        sendJson(res, 400, { ok: false, error: 'Thiếu mô tả bữa ăn.' });
+        return;
+      }
+      const prompt = `Người dùng mô tả bữa ăn: "${String(text).trim()}". Tách từng thành phần và trả về đúng JSON schema.`;
+      const resAi = await runSharedAi({
+        structured: true,
+        geminiInput: prompt,
+        openrouterMessages: [
+          { role: 'system', content: MEAL_SYSTEM_INSTRUCTION },
+          { role: 'user', content: prompt },
+        ],
+      });
+      if (!resAi.ok) {
+        sendJson(res, 200, resAi);
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        provider: resAi.provider,
+        data: JSON.parse(stripJsonFences(resAi.text)),
+      });
+      return;
+    }
+
+    if (urlPath === '/api/ai/analyze-audio' && method === 'POST') {
+      const raw = await readRequestBody(req, 15 * 1024 * 1024);
+      const { base64Audio, mimeType } = JSON.parse(raw || '{}');
+      if (!base64Audio) {
+        sendJson(res, 400, { ok: false, error: 'Thiếu dữ liệu âm thanh.' });
+        return;
+      }
+      const safeMime =
+        mimeType === 'audio/wav' || mimeType === 'audio/mpeg' ? mimeType : 'audio/mp4';
+      const resAi = await runSharedAi({
+        structured: true,
+        geminiInput: [
+          {
+            type: 'text',
+            text: 'Nghe đoạn ghi âm tiếng Việt, ghi lại vào transcript và tách thành phần dinh dưỡng đúng JSON schema.',
+          },
+          { type: 'audio', data: base64Audio, mime_type: safeMime },
+        ],
+        openrouterMessages: null,
+      });
+      if (!resAi.ok) {
+        sendJson(res, 200, resAi);
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        provider: resAi.provider,
+        data: JSON.parse(stripJsonFences(resAi.text)),
+      });
+      return;
+    }
+
+    if (urlPath === '/api/ai/coach' && method === 'POST') {
+      const raw = await readRequestBody(req);
+      const { summary } = JSON.parse(raw || '{}');
+      if (!summary) {
+        sendJson(res, 400, { ok: false, error: 'Thiếu tóm tắt dữ liệu tuần.' });
+        return;
+      }
+      const coachSys =
+        'Bạn là huấn luyện viên giảm cân người Việt thân thiện, tích cực. Trả lời bằng tiếng Việt ngắn gọn (3–4 gạch đầu dòng), tập trung vào hành động cụ thể tuần tới.';
+      const resAi = await runSharedAi({
+        structured: false,
+        systemInstruction: coachSys,
+        geminiInput: `Dữ liệu tiến độ:\n${String(summary)}`,
+        openrouterMessages: [
+          { role: 'system', content: coachSys },
+          { role: 'user', content: `Dữ liệu tiến độ:\n${String(summary)}` },
+        ],
+      });
+      if (!resAi.ok) {
+        sendJson(res, 200, resAi);
+        return;
+      }
+      sendJson(res, 200, { ok: true, provider: resAi.provider, reply: resAi.text });
+      return;
+    }
+
+    if (urlPath === '/api/test-gemini' && method === 'POST') {
+      if (!requireAdminAuth(req, res)) return;
+      const raw = await readRequestBody(req);
+      const body = JSON.parse(raw || '{}');
+      const current = readConfig();
+      const apiKey = String(
+        body.apiKey || process.env.GEMINI_API_KEY || current.ai?.geminiApiKey || ''
+      ).trim();
+      const model =
+        body.model === 'gemini-3.5-flash-lite'
+          ? 'gemini-3.5-flash-lite'
+          : 'gemini-4-hydrogen';
+
+      if (!apiKey) {
+        sendJson(res, 400, { ok: false, error: 'Chưa nhập Gemini API Key.' });
+        return;
+      }
+
+      const result = await callGemini(
+        apiKey,
+        model,
+        'Chỉ trả lời đúng 1 câu ngắn tiếng Việt xác nhận đã kết nối thành công với CaloViệt CMS.',
+        false
+      );
+      sendJson(res, 200, {
+        ok: true,
+        model,
+        reply: `${result.text} (${result.provider})`,
+      });
+      return;
+    }
+
+    // Visual CMS route
+    if ((urlPath === '/admin' || urlPath === '/admin/' || urlPath === '/admin/index.html') && isGetOrHead) {
+      if (!requireAdminAuth(req, res)) return;
+      const html = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end(method === 'HEAD' ? undefined : html);
+      return;
+    }
+
+    // Static assets from built Expo web bundle
+    if (isGetOrHead && urlPath !== '/' && urlPath !== '/index.html') {
+      if (serveStaticAppFile(urlPath, res)) return;
+    }
+
+    // Main User App route (fallback to CMS if web bundle hasn't been built yet)
+    if (isGetOrHead && (urlPath === '/' || urlPath === '/index.html')) {
+      if (serveAppIndexHtml(res)) return;
+      if (!requireAdminAuth(req, res)) return;
+      const html = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end(method === 'HEAD' ? undefined : html);
+      return;
+    }
+
+    // SPA fallback for client routes
+    if (isGetOrHead && !urlPath.startsWith('/api/')) {
+      if (serveAppIndexHtml(res)) return;
+    }
+
+    sendJson(res, 404, { error: 'Endpoint không tồn tại.' });
+  } catch (err) {
+    sendJson(res, 500, { error: err instanceof Error ? err.message : 'Lỗi server nội bộ.' });
+  }
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  const cfg = readConfig();
+  const hasWeb = fs.existsSync(path.join(APP_DIST_DIR, 'index.html'));
+  console.log(`\n🌿 CaloViệt Production Server đang chạy tại:`);
+  console.log(`   → User App:  http://localhost:${PORT}/ ${hasWeb ? '(Expo Web Bundle)' : '(chưa build web — chạy npm run build:web)'}`);
+  console.log(`   → Admin CMS: http://localhost:${PORT}/admin ${ADMIN_PASSWORD ? '(đã bảo vệ mật khẩu)' : '(chưa đặt ADMIN_PASSWORD)'}`);
+  console.log(`   → API:       http://localhost:${PORT}/api/config`);
+  console.log(`   → Shared AI: ${cfg.ai?.hasServerKey ? 'Đã bật Cloud Key dùng chung' : 'AI miễn phí tích hợp (chưa dán key CMS)'}`);
+  console.log(`   → File:      ${CONFIG_PATH}\n`);
+});

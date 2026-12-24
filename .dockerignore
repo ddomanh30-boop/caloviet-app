@@ -1,0 +1,7 @@
+node_modules
+.expo
+admin-server/app-dist
+.git
+.DS_Store
+*.log
+.env

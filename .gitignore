@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+admin-server/app-dist/
+dist/
+web-build/
+.DS_Store
+.env
+.env.*
+*.log

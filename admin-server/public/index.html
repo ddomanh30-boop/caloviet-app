@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CaloViệt Visual CMS — Trình chỉnh sửa App trực tiếp</title>
+  <style>
+    :root {
+      --shell-bg: #F3F2EC;
+      --panel: #FFFFFF;
+      --panel-alt: #EFECE3;
+      --border: #E5E1D5;
+      --text: #1F211C;
+      --muted: #66685E;
+      --accent: #9AA73E;
+      --accent-dark: #738028;
+      --accent-soft: #F2F4E3;
+      --danger: #C9544D;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--shell-bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    /* TOP BAR */
+    header {
+      height: 60px;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 11px;
+      background: var(--accent); color: #fff; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; font-size: 16px;
+    }
+    .brand strong { font-size: 15px; display: block; line-height: 1.1; }
+    .brand small { font-size: 11px; color: var(--muted); }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+    .pill-status {
+      font-size: 11.5px; font-weight: 700; padding: 6px 11px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent-dark); border: 1px solid #DCE2B4;
+      white-space: nowrap;
+    }
+    button, a.btn-link {
+      font-family: inherit; cursor: pointer; border: none; font-weight: 700;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: all 0.14s ease;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-primary {
+      background: var(--accent); color: #fff; padding: 9px 15px; border-radius: 11px; font-size: 12.5px; white-space: nowrap;
+    }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-sec {
+      background: var(--panel-alt); color: var(--text); padding: 9px 12px; border-radius: 11px;
+      font-size: 12px; border: 1px solid var(--border); white-space: nowrap;
+    }
+    .btn-danger {
+      background: #FBEAEA; color: var(--danger); padding: 7px 11px; border-radius: 9px; font-size: 12px;
+    }
+
+    /* 3-ZONE STUDIO WORKSPACE */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 84px minmax(0, 1fr) 365px;
+      min-height: 0;
+    }
+    /* ZONE 1: LEFT MINI RAIL */
+    .rail {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 12px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+    }
+    .rail-btn {
+      flex-direction: column;
+      gap: 3px;
+      padding: 10px 4px;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.2;
+    }
+    .rail-btn .ri { font-size: 19px; }
+    .rail-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+    }
+
+    /* ZONE 2: CENTER INTERACTIVE PHONE STAGE */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 18px 18px;
+      overflow-y: auto;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(154,167,62,0.08), transparent 45%),
+        radial-gradient(circle at 80% 90%, rgba(239,230,213,0.7), transparent 45%),
+        var(--shell-bg);
+    }
+    .stage-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .stage-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      background: transparent;
+      color: var(--muted);
+    }
+    .stage-pill.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .stage-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .phone {
+      width: 392px;
+      max-width: 100%;
+      background: #1A1B19;
+      border-radius: 44px;
+      padding: 11px;
+      box-shadow: 0 22px 54px rgba(26,27,25,0.22);
+      flex-shrink: 0;
+    }
+    .phone-screen {
+      border-radius: 34px;
+      overflow: hidden;
+      height: 690px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 22px 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .island {
+      width: 96px; height: 22px; background: #1A1B19; border-radius: 999px;
+    }
+    .phone-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 14px 16px;
+    }
+    .phone-scroll::-webkit-scrollbar { width: 4px; }
+    .phone-scroll::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.12); border-radius: 4px; }
+
+    /* CLICKABLE WYSIWYG BLOCKS */
+    .editable {
+      position: relative;
+      cursor: pointer;
+      border-radius: 14px;
+      transition: outline-color 0.14s ease, transform 0.12s ease;
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
+    .editable:hover {
+      outline-color: rgba(154,167,62,0.55);
+    }
+    .editable.selected {
+      outline-color: #2563EB;
+    }
+    .editable .edit-tag {
+      display: none;
+      position: absolute;
+      top: -9px;
+      right: 8px;
+      background: #1F211C;
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .editable:hover .edit-tag, .editable.selected .edit-tag {
+      display: inline-block;
+    }
+    .editable.selected .edit-tag {
+      background: #2563EB;
+    }
+
+    /* PHONE TAB BAR */
+    .p-tabbar {
+      display: flex;
+      padding: 8px 6px 14px;
+      border-top: 1px solid #E5E1D5;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .p-tab {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 9.5px;
+      font-weight: 700;
+      background: transparent;
+      padding: 2px 0;
+    }
+    .p-tab .pt-icon {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 14px;
+      line-height: 1.2;
+    }
+
+    /* ZONE 3: RIGHT INSPECTOR */
+    .inspector {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .insp-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .insp-head h2 { font-size: 14.5px; font-weight: 800; }
+    .insp-head p { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .insp-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 24px;
+    }
+    .group {
+      border: 1px solid var(--border);
+      background: #FCFCF9;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .group h3 { font-size: 12px; font-weight: 800; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); }
+    .field { margin-bottom: 10px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label { display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .field input[type="text"], .field input[type="password"], .field input[type="number"], .field textarea, .field select {
+      width: 100%; border: 1px solid var(--border); background: #fff;
+      border-radius: 10px; padding: 8px 10px; font-size: 12.5px; color: var(--text); font-family: inherit;
+    }
+    .field textarea { min-height: 62px; resize: vertical; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .preset-card {
+      flex-direction: column; align-items: flex-start; text-align: left;
+      border: 1.5px solid var(--border); border-radius: 12px; padding: 10px; background: #fff;
+    }
+    .preset-card.active { border-color: var(--accent); background: var(--accent-soft); }
+    .swatches { display: flex; gap: 4px; margin-bottom: 6px; }
+    .sw { width: 16px; height: 16px; border-radius: 5px; border: 1px solid rgba(0,0,0,0.08); }
+    .c-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .c-item {
+      display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+      border: 1px solid var(--border); border-radius: 10px; background: #fff; cursor: pointer;
+    }
+    .c-item input[type="color"] { width: 26px; height: 26px; border: none; background: transparent; cursor: pointer; padding: 0; }
+    .c-item b { font-size: 10.5px; display: block; line-height: 1.1; }
+    .c-item span { font-size: 10px; color: var(--muted); font-family: monospace; }
+    .slider-row { display: flex; align-items: center; gap: 8px; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .slider-val { font-size: 11.5px; font-weight: 800; min-width: 40px; text-align: right; }
+    .seg-group { display: flex; gap: 6px; }
+    .seg-opt {
+      flex: 1; padding: 7px 6px; border-radius: 9px; font-size: 11.5px;
+      background: #fff; border: 1px solid var(--border); color: var(--muted);
+    }
+    .seg-opt.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .sec-row {
+      display: flex; align-items: center; gap: 6px; padding: 7px 9px;
+      background: #fff; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px;
+    }
+    .sec-row .s-lbl { flex: 1; font-size: 12px; font-weight: 700; }
+    .mini-btn {
+      width: 24px; height: 24px; border-radius: 7px; background: var(--panel-alt);
+      border: 1px solid var(--border); font-size: 11px; color: var(--text);
+    }
+    .toggle { position: relative; display: inline-block; width: 38px; height: 22px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-track {
+      position: absolute; cursor: pointer; inset: 0; background: #D8D5CB;
+      border-radius: 999px; transition: 0.2s;
+    }
+    .toggle-track:before {
+      content: ""; position: absolute; height: 16px; width: 16px; left: 3px; bottom: 3px;
+      background: #fff; border-radius: 50%; transition: 0.2s;
+    }
+    .toggle input:checked + .toggle-track { background: var(--accent); }
+    .toggle input:checked + .toggle-track:before { transform: translateX(16px); }
+    .food-row {
+      display: flex; align-items: center; gap: 8px; padding: 8px;
+      background: #fff; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px;
+    }
+    .food-row .fi { flex: 1; }
+    .food-row strong { font-size: 12px; display: block; }
+    .food-row small { font-size: 10.5px; color: var(--muted); }
+    .test-box {
+      margin-top: 8px; padding: 9px 10px; border-radius: 10px; font-size: 11.5px; font-weight: 600;
+    }
+    .test-ok { background: #ECFDF5; color: #065F46; }
+    .test-err { background: #FEE2E2; color: #991B1B; }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: #1F211C; color: #fff; padding: 10px 18px; border-radius: 12px;
+      font-size: 12.5px; font-weight: 700; z-index: 90; opacity: 0; transition: 0.22s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 980px) {
+      body { height: auto; overflow: auto; }
+      .workspace { grid-template-columns: 1fr; }
+      .rail { flex-direction: row; border-right: none; border-bottom: 1px solid var(--border); }
+      .inspector { border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo" id="brandLogo">C</div>
+      <div>
+        <strong id="brandTitle">CaloViệt Visual CMS</strong>
+        <small>Chạm trực tiếp vào bất kỳ thành phần nào trên màn hình app để chỉnh</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="pill-status" id="syncBadge">Đang tải...</span>
+      <a class="btn-sec btn-link" href="/" target="_blank">↗ Mở App</a>
+      <button class="btn-sec" id="resetBtn">Khôi phục mặc định</button>
+      <button class="btn-primary" id="saveBtn">💾 Lưu &amp; Đẩy lên App</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- ZONE 1: MINI RAIL -->
+    <nav class="rail">
+      <button class="rail-btn active" data-tool="visual"><span class="ri">📱</span><span>Sửa trực quan</span></button>
+      <button class="rail-btn" data-tool="buttons"><span class="ri">🔘</span><span>Nút bấm</span></button>
+      <button class="rail-btn" data-tool="design"><span class="ri">🎨</span><span>Theme &amp; Màu</span></button>
+      <button class="rail-btn" data-tool="layout"><span class="ri">🧩</span><span>Bố cục UX/UI</span></button>
+      <button class="rail-btn" data-tool="data"><span class="ri">🍜</span><span>Món &amp; Huy chương</span></button>
+      <button class="rail-btn" data-tool="system"><span class="ri">🤖</span><span>AI &amp; Hệ thống</span></button>
+    </nav>
+
+    <!-- ZONE 2: INTERACTIVE APP MIRROR -->
+    <main class="stage">
+      <div class="stage-bar" id="screenSwitcher">
+        <button class="stage-pill active" data-screen="home">Hôm nay</button>
+        <button class="stage-pill" data-screen="progress">Tiến độ</button>
+        <button class="stage-pill" data-screen="scan">Scan</button>
+        <button class="stage-pill" data-screen="formCheck">Form Check</button>
+        <button class="stage-pill" data-screen="profile">Hồ sơ</button>
+        <button class="stage-pill" data-screen="onboarding">Onboarding</button>
+      </div>
+      <div class="stage-hint">👆 Chạm trực tiếp vào bất kỳ thẻ/khối nào trong điện thoại để mở trình chỉnh sửa ở cột bên phải</div>
+
+      <div class="phone">
+        <div class="phone-screen" id="phoneScreen">
+          <div class="status-bar" id="phoneStatusBar">
+            <span>9:41</span>
+            <div class="island"></div>
+            <span>5G 100%</span>
+          </div>
+          <div class="phone-scroll" id="phoneBody"></div>
+          <div class="p-tabbar" id="phoneTabbar"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ZONE 3: CONTEXTUAL INSPECTOR -->
+    <aside class="inspector">
+      <div class="insp-head">
+        <h2 id="inspTitle">Trình sửa trực quan</h2>
+        <p id="inspSub">Chọn một khối trong màn hình điện thoại để chỉnh nội dung, màu sắc &amp; thứ tự.</p>
+      </div>
+      <div class="insp-body" id="inspBody"></div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const PRESETS = [
+      {
+        id: 'organic-olive', name: 'Olive Tối giản',
+        theme: {
+          primary: '#9AA73E', primaryDark: '#738028', primarySoft: '#F2F4E3', primaryBorder: '#DCE2B4',
+          background: '#F6F5F0', surface: '#FFFFFF', surfaceAlt: '#EFECE3', heroBg: '#EFE6D5',
+          border: '#E7E3D7', divider: '#F1EFE7', text: '#1F211C', textSecondary: '#66685E', textMuted: '#999B90',
+          protein: '#738028', proteinSoft: '#F2F4E3', carb: '#D99B26', carbSoft: '#FCF5E5',
+          fat: '#C96A5B', fatSoft: '#FBECE9', warning: '#C98A2C', warningSoft: '#FBF3E0',
+          danger: '#C9544D', dangerSoft: '#FBEAEA', info: '#5C8EA8', infoSoft: '#EAF2F6',
+        },
+      },
+      {
+        id: 'emerald-fresh', name: 'Ngọc lục bảo',
+        theme: {
+          primary: '#10B981', primaryDark: '#059669', primarySoft: '#ECFDF5', primaryBorder: '#A7F3D0',
+          background: '#F8FAFC', surface: '#FFFFFF', surfaceAlt: '#F1F5F9', heroBg: '#E6F7F0',
+          border: '#E2E8F0', divider: '#F1F5F9', text: '#0F172A', textSecondary: '#475569', textMuted: '#94A3B8',
+          protein: '#6366F1', proteinSoft: '#EEF2FF', carb: '#F59E0B', carbSoft: '#FFFBEB',
+          fat: '#F43F5E', fatSoft: '#FFF1F2', warning: '#D97706', warningSoft: '#FEF3C7',
+          danger: '#EF4444', dangerSoft: '#FEE2E2', info: '#0EA5E9', infoSoft: '#E0F2FE',
+        },
+      },
+      {
+        id: 'warm-terracotta', name: 'Đất nung ấm',
+        theme: {
+          primary: '#C96A4B', primaryDark: '#9E4B32', primarySoft: '#FAF0EC', primaryBorder: '#EACBC0',
+          background: '#FAF6F2', surface: '#FFFFFF', surfaceAlt: '#F3ECE5', heroBg: '#F2DFD5',
+          border: '#EAE0D7', divider: '#F4EFEA', text: '#261C18', textSecondary: '#6F5D55', textMuted: '#A19088',
+          protein: '#9E4B32', proteinSoft: '#FAF0EC', carb: '#D49A2A', carbSoft: '#FCF5E5',
+          fat: '#7D6A9E', fatSoft: '#F2EFF7', warning: '#C98A2C', warningSoft: '#FBF3E0',
+          danger: '#C94747', dangerSoft: '#FCEBEB', info: '#4E8CA3', infoSoft: '#EBF4F7',
+        },
+      },
+      {
+        id: 'midnight-gym', name: 'Dark Gym',
+        theme: {
+          primary: '#B5CA48', primaryDark: '#D2E66B', primarySoft: '#252B19', primaryBorder: '#434E27',
+          background: '#121310', surface: '#1C1E19', surfaceAlt: '#262922', heroBg: '#27291E',
+          border: '#2F322A', divider: '#252821', text: '#F4F4EE', textSecondary: '#AEB1A4', textMuted: '#76796E',
+          protein: '#B5CA48', proteinSoft: '#252B19', carb: '#E5B44D', carbSoft: '#2D2719',
+          fat: '#E07A6B', fatSoft: '#2D1E1C', warning: '#E5A93D', warningSoft: '#2D2618',
+          danger: '#E26A63', dangerSoft: '#2E1B1A', info: '#6AB0D4', infoSoft: '#19262E',
+        },
+      },
+    ];
+
+    const COLOR_FIELDS = [
+      ['primary', 'Màu chủ đạo'], ['primaryDark', 'Chủ đạo đậm'], ['primarySoft', 'Nền nhấn dịu'],
+      ['background', 'Nền ứng dụng'], ['surface', 'Nền thẻ'], ['heroBg', 'Nền Hero ấm'],
+      ['border', 'Viền thẻ'], ['text', 'Chữ chính'], ['textSecondary', 'Chữ phụ'],
+      ['protein', 'Đạm'], ['carb', 'Tinh bột'], ['fat', 'Chất béo'],
+    ];
+
+    const DEFAULT_BUTTONS = {
+      quickPhotoTitle: 'Ảnh AI',
+      quickPhotoSub: 'Chụp món',
+      quickBarcodeTitle: 'Mã vạch',
+      quickBarcodeSub: 'Đồ đóng gói',
+      quickVoiceTitle: 'Nói / Gõ',
+      quickVoiceSub: 'Tiếng Việt',
+      waterMinus: '250 ml',
+      waterPlus: '250 ml (1 ly)',
+      addExercise: 'Thêm',
+      suggestSelect: '+ Chọn',
+      scanLibraryTitle: 'Tra kho 580+ món Việt & Âu',
+      scanLibrarySub: 'Tìm không dấu nhanh, thêm món tự tạo hoặc món CMS',
+      scanCapturePhoto: 'Chụp ảnh',
+      scanPickLibrary: 'Thư viện',
+      formCheckUpload: 'Tải video tập luyện',
+      profileUpdateWeight: 'Cập nhật & tính lại',
+      profileResetPlan: 'Thiết lập lại toàn bộ kế hoạch',
+      onboardingNext: 'Tiếp tục',
+      onboardingStart: 'Bắt đầu hành trình',
+    };
+
+    let config = null;
+    let activeScreen = 'home';
+    let activeTool = 'visual';
+    let selectedBlock = 'dashboard';
+    let geminiTestResult = null;
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    async function loadConfig() {
+      const res = await fetch('/api/config');
+      config = await res.json();
+      if (!config.ai) config.ai = { geminiApiKey: '', geminiModel: 'gemini-4-hydrogen' };
+      config.content.buttons = { ...DEFAULT_BUTTONS, ...(config.content.buttons || {}) };
+      document.getElementById('syncBadge').textContent =
+        'Đã lưu: ' + new Date(config.updatedAt).toLocaleTimeString('vi-VN');
+      renderAll();
+    }
+
+    function selectBlock(blockId, screenOverride) {
+      if (screenOverride) activeScreen = screenOverride;
+      selectedBlock = blockId;
+      activeTool = 'visual';
+      syncNavState();
+      renderPhone();
+      renderInspector();
+    }
+
+    function syncNavState() {
+      document.querySelectorAll('.rail-btn').forEach((b) =>
+        b.classList.toggle('active', b.dataset.tool === activeTool)
+      );
+      document.querySelectorAll('#screenSwitcher .stage-pill').forEach((p) =>
+        p.classList.toggle('active', p.dataset.screen === activeScreen)
+      );
+    }
+
+    function wrapEditable(id, tag, html) {
+      const sel = activeTool === 'visual' && selectedBlock === id ? 'selected' : '';
+      return `<div class="editable ${sel}" data-edit-block="${id}"><span class="edit-tag">✎ ${tag}</span>${html}</div>`;
+    }
+
+    function renderPhone() {
+      if (!config) return;
+      const t = config.theme;
+      const c = config.content;
+      const b = c.buttons = { ...DEFAULT_BUTTONS, ...(c.buttons || {}) };
+      const scr = document.getElementById('phoneScreen');
+      const sb = document.getElementById('phoneStatusBar');
+      const body = document.getElementById('phoneBody');
+      const tb = document.getElementById('phoneTabbar');
+      const r = t.cardRadius + 'px';
+      const br = t.buttonRadius + 'px';
+      const pad = t.density === 'compact' ? '9px' : t.density === 'airy' ? '16px' : '12px';
+
+      scr.style.background = t.background;
+      scr.style.color = t.text;
+      sb.style.color = t.text;
+      document.getElementById('brandTitle').textContent = (c.appName || 'CaloViệt') + ' Visual CMS';
+      document.getElementById('brandLogo').textContent = (c.appName || 'C').slice(0, 1).toUpperCase();
+
+      if (activeScreen === 'home') {
+        const headerHtml = wrapEditable('header', 'Lời chào', `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding:2px">
+            <div>
+              <div style="font-size:${Math.round(19 * t.fontScale)}px;font-weight:800">${esc(c.greetingPrefix)} bạn 👋</div>
+              <div style="font-size:11px;color:${t.textSecondary}">64.5 kg → 58 kg · ${esc(c.appName)}</div>
+            </div>
+            <span style="background:${t.primarySoft};color:${t.primaryDark};border:1px solid ${t.primaryBorder};padding:4px 9px;border-radius:999px;font-size:10.5px;font-weight:800">🔥 5 ngày</span>
+          </div>`);
+
+        const secs = config.ux.homeSections.filter((s) => s.enabled).map((s) => {
+          if (s.id === 'nudge') return wrapEditable('sec-home-nudge', 'Nhắc cân', `
+            <div style="background:${t.primarySoft};border:1px solid ${t.primaryBorder};border-radius:${br};padding:8px 10px;font-size:10.5px;color:${t.primaryDark};font-weight:600;margin-bottom:9px">⚖️ Chưa thấy cân nặng tuần này — chạm để cập nhật!</div>`);
+          if (s.id === 'dateStrip') return wrapEditable('sec-home-dateStrip', 'Thanh 7 ngày', `
+            <div style="display:flex;gap:4px;margin-bottom:10px">
+              ${['T3','T4','T5','T6','T7','CN','Nay'].map((d,i)=>`<div style="flex:1;text-align:center;padding:6px 2px;border-radius:${br};border:1px solid ${i===6?t.primary:t.border};background:${i===6?t.primary:t.surface};color:${i===6?'#fff':t.text};font-size:9.5px;font-weight:700">${d}<div style="font-size:12px;margin-top:2px">${17+i}</div></div>`).join('')}
+            </div>`);
+          if (s.id === 'dashboard') return wrapEditable('dashboard', 'Calo & Macro', `
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:${pad};margin-bottom:10px">
+              <div style="font-size:9.5px;font-weight:800;letter-spacing:0.6px;color:${t.textMuted};text-transform:uppercase;margin-bottom:7px">${esc(c.heroTagline)}</div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style="width:76px;height:76px;border-radius:50%;border:7px solid ${t.primary};display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0">
+                  <b style="font-size:16px">1.240</b><span style="font-size:9px;color:${t.textMuted}">còn lại</span>
+                </div>
+                <div style="flex:1;font-size:10.5px">
+                  <div style="margin-bottom:5px"><b>Đạm</b> <span style="float:right;color:${t.protein};font-weight:800">78/110g</span><div style="height:5px;border-radius:9px;background:${t.proteinSoft};margin-top:2px"><div style="width:70%;height:100%;background:${t.protein};border-radius:9px"></div></div></div>
+                  <div style="margin-bottom:5px"><b>Tinh bột</b> <span style="float:right;color:${t.carb};font-weight:800">95/160g</span><div style="height:5px;border-radius:9px;background:${t.carbSoft};margin-top:2px"><div style="width:59%;height:100%;background:${t.carb};border-radius:9px"></div></div></div>
+                  <div><b>Chất béo</b> <span style="float:right;color:${t.fat};font-weight:800">34/52g</span><div style="height:5px;border-radius:9px;background:${t.fatSoft};margin-top:2px"><div style="width:65%;height:100%;background:${t.fat};border-radius:9px"></div></div></div>
+                </div>
+              </div>
+            </div>`);
+          if (s.id === 'quickActions') return wrapEditable('quickActions', '3 nút nhanh', `
+            <div style="display:flex;gap:6px;margin-bottom:10px">
+              <div style="flex:1;background:${t.primary};color:#fff;border-radius:${br};padding:9px 4px;text-align:center">
+                <div style="font-size:11px;font-weight:800">📷 ${esc(b.quickPhotoTitle)}</div>
+                <div style="font-size:9px;opacity:0.9;margin-top:2px">${esc(b.quickPhotoSub)}</div>
+              </div>
+              ${config.ux.showBarcodeTab ? `<div style="flex:1;background:${t.surface};border:1px solid ${t.border};border-radius:${br};padding:9px 4px;text-align:center">
+                <div style="font-size:11px;font-weight:700">▦ ${esc(b.quickBarcodeTitle)}</div>
+                <div style="font-size:9px;color:${t.textMuted};margin-top:2px">${esc(b.quickBarcodeSub)}</div>
+              </div>` : ''}
+              <div style="flex:1;background:${t.surface};border:1px solid ${t.border};border-radius:${br};padding:9px 4px;text-align:center">
+                <div style="font-size:11px;font-weight:700">🎙 ${esc(b.quickVoiceTitle)}</div>
+                <div style="font-size:9px;color:${t.textMuted};margin-top:2px">${esc(b.quickVoiceSub)}</div>
+              </div>
+            </div>`);
+          if (s.id === 'suggestions') return wrapEditable('suggestButtons', 'Gợi ý bữa ăn', `
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:${pad};margin-bottom:10px;display:flex;align-items:center;gap:8px">
+              <div style="flex:1"><b style="font-size:11.5px;display:block">Cơm gạo lứt ức gà</b><span style="font-size:9.5px;color:${t.primaryDark}">420 kcal · 35g đạm</span></div>
+              <span style="background:${t.primarySoft};color:${t.primaryDark};padding:4px 9px;border-radius:999px;font-size:10px;font-weight:800">${esc(b.suggestSelect)}</span>
+            </div>`);
+          if (s.id === 'water') return wrapEditable('waterButtons', 'Nút nước uống', `
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:${pad};margin-bottom:10px">
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800"><span>💧 Nước uống hôm nay</span><span style="color:${t.info}">750 / 2.250 ml</span></div>
+              <div style="margin-top:7px;display:flex;gap:6px"><div style="flex:1;background:${t.surfaceAlt};border-radius:${br};padding:6px;text-align:center;font-size:10.5px;font-weight:700">− ${esc(b.waterMinus)}</div><div style="flex:1.4;background:${t.info};color:#fff;border-radius:${br};padding:6px;text-align:center;font-size:10.5px;font-weight:700">+ ${esc(b.waterPlus)}</div></div>
+            </div>`);
+          if (s.id === 'exercise') return wrapEditable('formCheckBanner', 'Vận động & Form', `
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:${pad};margin-bottom:10px">
+              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;margin-bottom:6px"><span>💪 Vận động hôm nay</span><span style="color:${t.primaryDark};background:${t.primarySoft};padding:2px 8px;border-radius:999px;font-size:10px">+ ${esc(b.addExercise)}</span></div>
+              <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid ${t.divider};font-size:11px">
+                <span style="width:18px;height:18px;border-radius:9px;background:${t.primary};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10px">✓</span>
+                <span style="flex:1"><b>Chạy bộ</b> · 30p · ~300 kcal</span>
+              </div>
+              <div style="margin-top:7px;background:${t.heroBg};border:1px solid ${t.border};border-radius:${br};padding:8px 10px;display:flex;align-items:center;gap:8px">
+                <span style="width:28px;height:28px;border-radius:9px;background:${t.primary};color:#fff;display:inline-flex;align-items:center;justify-content:center">🏋</span>
+                <div style="flex:1"><b style="font-size:11px;display:block">${esc(c.formCheckTitle)}</b><span style="font-size:9.5px;color:${t.textSecondary}">${esc(c.formCheckSubtitle)}</span></div>
+              </div>
+            </div>`);
+          if (s.id === 'quote') return wrapEditable('quote', 'Câu động lực', `
+            <div style="background:${t.heroBg};border:1px solid ${t.border};border-radius:${r};padding:${pad};margin-bottom:10px">
+              <div style="color:${t.primaryDark};font-size:20px;font-weight:900;line-height:0.9">“</div>
+              <div style="font-size:12px;font-weight:700;font-style:italic;margin-top:2px">${esc(c.dailyQuote)}</div>
+              <div style="font-size:10px;color:${t.textSecondary};margin-top:4px">— ${esc(c.dailyQuoteAuthor)}</div>
+            </div>`);
+          return wrapEditable('sec-home-' + s.id, s.label, `
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:9px 12px;margin-bottom:9px;font-size:11px;font-weight:700;color:${t.textSecondary}">${esc(s.label)}</div>`);
+        }).join('');
+        body.innerHTML = headerHtml + secs;
+      } else if (activeScreen === 'progress') {
+        const secs = config.ux.progressSections.filter((s) => s.enabled).map((s) => {
+          if (s.id === 'overallChart') return wrapEditable('sec-prog-overallChart', 'Biểu đồ tiến độ', `
+            <div style="display:flex;background:${t.surfaceAlt};border-radius:999px;padding:3px;margin-bottom:8px;font-size:9.5px;font-weight:800;text-align:center">
+              <div style="flex:1;background:${t.primary};color:#fff;border-radius:999px;padding:5px">TUẦN</div>
+              <div style="flex:1;color:${t.textSecondary};padding:5px">THÁNG</div>
+              <div style="flex:1;color:${t.textSecondary};padding:5px">NĂM</div>
+            </div>
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:${pad};margin-bottom:10px">
+              <div style="display:flex;justify-content:space-between"><b style="font-size:11px">TIẾN ĐỘ TỔNG QUAN</b><span style="background:${t.primarySoft};color:${t.primaryDark};font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:999px">▲ 12%</span></div>
+              <svg viewBox="0 0 260 85" width="100%" height="85" style="margin-top:4px">
+                <defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${t.primary}" stop-opacity="0.35"/><stop offset="100%" stop-color="${t.primary}" stop-opacity="0"/></linearGradient></defs>
+                <path d="M8,64 C44,44 74,56 108,38 C142,20 176,44 214,28 L252,12 L252,82 L8,82 Z" fill="url(#cg)"/>
+                <path d="M8,64 C44,44 74,56 108,38 C142,20 176,44 214,28 L252,12" fill="none" stroke="${t.primary}" stroke-width="2.5"/>
+                <circle cx="152" cy="34" r="4" fill="#fff" stroke="${t.primaryDark}" stroke-width="2.2"/>
+              </svg>
+            </div>`);
+          if (s.id === 'kpiGrid') return wrapEditable('sec-prog-kpiGrid', 'Lưới 4 KPI', `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+              ${[['BUỔI TẬP','5','Hoàn thành'],['CALO ĐỐT','2.840','kcal tuần'],['THỜI LƯỢNG','5g 30p','Tổng giờ'],['ĐẠT ĐẠM','4/5','Ngày ≥85%']].map(([k,v,sub])=>`<div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:10px"><div style="font-size:9px;color:${t.textMuted};font-weight:800">${k}</div><b style="font-size:18px;display:block;margin:2px 0">${v}</b><span style="font-size:9.5px;color:${t.textSecondary}">${sub}</span></div>`).join('')}
+            </div>`);
+          if (s.id === 'muscleFocus') return wrapEditable('sec-prog-muscleFocus', 'Nhóm cơ', `
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:${pad};margin-bottom:10px;display:flex;align-items:center;gap:12px">
+              <div style="font-size:38px">🧍</div>
+              <div style="flex:1;font-size:10.5px;display:grid;grid-template-columns:1fr auto;gap:3px">
+                <span>● Ngực</span><b>80%</b><span>● Vai</span><b>75%</b><span>● Tay</span><b>70%</b><span>● Lưng</span><b>60%</b><span>● Chân</span><b>65%</b>
+              </div>
+            </div>`);
+          if (s.id === 'achievements') return wrapEditable('achievements', 'Huy chương', `
+            <div style="margin-bottom:10px">
+              <div style="font-size:10.5px;font-weight:800;margin-bottom:6px">THÀNH TÍCH</div>
+              <div style="display:flex;gap:6px;overflow:hidden">
+                ${config.achievements.map((a)=>`<div style="flex:1;min-width:92px;background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:8px 6px;text-align:center"><div style="font-size:20px">${esc(a.icon)}</div><div style="font-size:10px;font-weight:800">${esc(a.title)}</div><div style="font-size:8.5px;color:${t.textMuted}">${a.target}</div></div>`).join('')}
+              </div>
+            </div>`);
+          if (s.id === 'formCheckBanner') return wrapEditable('formCheckBanner', 'AI Form Check', `
+            <div style="background:${t.heroBg};border:1px solid ${t.border};border-radius:${r};padding:11px;margin-bottom:10px;display:flex;align-items:center;gap:8px">
+              <span style="width:30px;height:30px;border-radius:10px;background:${t.primary};color:#fff;display:inline-flex;align-items:center;justify-content:center">🏋</span>
+              <div><b style="font-size:11.5px;display:block">${esc(c.formCheckTitle)}</b><span style="font-size:9.5px;color:${t.textSecondary}">${esc(c.formCheckSubtitle)}</span></div>
+            </div>`);
+          return wrapEditable('sec-prog-' + s.id, s.label, `
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:9px 12px;margin-bottom:9px;font-size:11px;font-weight:700;color:${t.textSecondary}">${esc(s.label)}</div>`);
+        }).join('');
+        body.innerHTML = `<div style="text-align:center;font-weight:800;font-size:13px;letter-spacing:1px;margin-bottom:10px">${esc(c.tabLabels.progress.toUpperCase())}</div>${secs}`;
+      } else if (activeScreen === 'scan') {
+        body.innerHTML = `
+          <div style="font-size:17px;font-weight:800;margin-bottom:10px">Scan &amp; Nhập bữa ăn</div>
+          ${wrapEditable('libraryShortcut', 'Nút Kho món Việt', `
+            <div style="background:${t.heroBg};border:1px solid ${t.border};border-radius:${r};padding:11px;display:flex;align-items:center;gap:9px;margin-bottom:10px">
+              <span style="font-size:22px">🍜</span>
+              <div style="flex:1"><b style="font-size:12px;display:block">${esc(b.scanLibraryTitle)}</b><span style="font-size:10px;color:${t.textSecondary}">${esc(b.scanLibrarySub)}</span></div>
+            </div>`)}
+          ${wrapEditable('quickActions', '3 nút chế độ', `
+            <div style="display:flex;background:${t.surfaceAlt};border-radius:12px;padding:3px;gap:3px;margin-bottom:10px;font-size:11px;font-weight:700;text-align:center">
+              <div style="flex:1;background:${t.surface};border-radius:9px;padding:7px;color:${t.primaryDark}">${esc(b.quickPhotoTitle)}</div>
+              ${config.ux.showBarcodeTab ? `<div style="flex:1;padding:7px;color:${t.textSecondary}">${esc(b.quickBarcodeTitle)}</div>` : ''}
+              <div style="flex:1;padding:7px;color:${t.textSecondary}">${esc(b.quickVoiceTitle)}</div>
+            </div>`)}
+          <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:18px;text-align:center">
+            <div style="font-size:32px;margin-bottom:6px">📸</div>
+            <b style="font-size:13.5px">Chụp bữa ăn hoặc nhãn bao bì</b>
+            <p style="font-size:11px;color:${t.textSecondary};margin:6px 0 12px">AI đang dùng model <b>${esc(config.ai?.geminiModel || 'gemini-4-hydrogen')}</b></p>
+            ${wrapEditable('scanButtons', 'Nút màn Scan', `<div style="display:flex;gap:8px"><div style="flex:1;background:${t.primary};color:#fff;padding:10px;border-radius:${br};font-size:12px;font-weight:700">${esc(b.scanCapturePhoto)}</div><div style="flex:1;background:${t.primarySoft};color:${t.primaryDark};padding:10px;border-radius:${br};font-size:12px;font-weight:700">${esc(b.scanPickLibrary)}</div></div>`)}
+          </div>`;
+      } else if (activeScreen === 'formCheck') {
+        body.innerHTML = `
+          ${wrapEditable('formCheckBanner', 'Tiêu đề Form Check', `
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:12px;text-align:center;margin-bottom:10px">
+              <b style="font-size:14px;display:block">${esc(c.formCheckTitle)}</b>
+              <span style="font-size:10.5px;color:${t.textSecondary}">${esc(c.formCheckSubtitle)}</span>
+            </div>`)}
+          <div style="background:${t.primarySoft};border:1px solid ${t.primaryBorder};border-radius:${br};padding:9px 10px;margin-bottom:10px;font-size:10.5px;line-height:1.45"><b style="display:block;color:${t.text}">Đặt máy ngang hông, quay góc nghiêng 90° (bên trái hoặc phải), thấy rõ từ vai tới cổ chân.</b><span style="font-size:9.5px;color:${t.textSecondary}">Đường tham chiếu: Đường ngang song song mặt sàn qua gối &amp; đường thẳng đứng qua cổ chân.</span></div>
+          ${wrapEditable('formCheckUploadBtn', 'Nút tải video', `<div style="background:${t.primary};color:#fff;border-radius:${br};padding:11px;text-align:center;font-size:12.5px;font-weight:800;margin-bottom:10px">⬆ ${esc(b.formCheckUpload)}</div>`)}
+          <div style="background:#0F172A;border-radius:${r};height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;margin-bottom:10px">
+            <div style="font-size:40px">🦴</div>
+            <div style="font-size:11px;color:#A7F3D0;margin-top:6px">● Xanh: Tốt · ● Cam: Chú ý · ● Đỏ: Sửa lỗi</div>
+          </div>`;
+      } else if (activeScreen === 'profile') {
+        body.innerHTML = `
+          <div style="background:${t.heroBg};border:1px solid ${t.border};border-radius:${r};padding:13px;display:flex;align-items:center;gap:10px;margin-bottom:10px">
+            <div style="width:42px;height:42px;border-radius:21px;background:${t.primary};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">M</div>
+            <div><b style="font-size:14px;display:block">Người dùng ${esc(c.appName)}</b><span style="font-size:11px;color:${t.textSecondary}">Nam · 26 tuổi · 170 cm</span></div>
+          </div>
+          <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:13px;margin-bottom:10px">
+            <b style="font-size:12.5px;display:block;margin-bottom:8px">Kế hoạch giảm cân hiện tại</b>
+            <div style="display:flex;background:${t.background};border-radius:10px;padding:8px;text-align:center;font-size:11px;margin-bottom:8px">
+              <div style="flex:1"><b style="font-size:14px;display:block">1.530</b>kcal</div>
+              <div style="flex:1"><b style="font-size:14px;color:${t.protein};display:block">111g</b>Đạm</div>
+              <div style="flex:1"><b style="font-size:14px;display:block">60 kg</b>Mục tiêu</div>
+            </div>
+            ${wrapEditable('profileButtons', 'Nút trang Hồ sơ', `
+              <div style="display:flex;gap:6px;margin-bottom:7px">
+                <div style="flex:1;background:${t.background};border:1px solid ${t.border};border-radius:${br};padding:7px;font-size:11px;color:${t.textMuted}">64.5</div>
+                <div style="flex:1.7;background:${t.primary};color:#fff;border-radius:${br};padding:7px;text-align:center;font-size:11px;font-weight:700">${esc(b.profileUpdateWeight)}</div>
+              </div>
+              <div style="text-align:center;font-size:10.5px;color:${t.textSecondary};padding:4px 0">↻ ${esc(b.profileResetPlan)}</div>`)}
+          </div>
+          <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:13px;margin-bottom:10px">
+            <b style="font-size:12.5px;display:block;margin-bottom:6px">Nhắc nhở hằng ngày</b>
+            <div style="font-size:11px;color:${t.textSecondary};padding:4px 0">• Nhắc ghi bữa ăn (7:30 · 12:00 · 18:30)</div>
+            <div style="font-size:11px;color:${t.textSecondary};padding:4px 0">• Nhắc uống nước (9:00 – 20:00)</div>
+            <div style="font-size:11px;color:${t.textSecondary};padding:4px 0">• Nhắc cân nặng buổi sáng (7:00)</div>
+          </div>
+          ${wrapEditable('transparency', 'Ghi chú minh bạch', `
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:12px">
+              <b style="font-size:12px;display:block;margin-bottom:4px">Minh bạch về độ chính xác calo</b>
+              <p style="font-size:11px;color:${t.textSecondary};line-height:1.5">${esc(c.transparencyNote)}</p>
+            </div>`)}`;
+      } else {
+        body.innerHTML = wrapEditable('onboarding', 'Onboarding', `
+          <div style="padding:18px 8px">
+            <span style="background:${t.primarySoft};color:${t.primaryDark};padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:800">🌿 ${esc(c.appName)}</span>
+            <h3 style="font-size:${Math.round(21 * t.fontScale)}px;font-weight:800;margin:12px 0 6px;line-height:1.25">${esc(c.onboardingTitle)}</h3>
+            <p style="font-size:12px;color:${t.textSecondary};line-height:1.5;margin-bottom:18px">${esc(c.onboardingSubtitle)}</p>
+            <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${br};padding:11px;font-size:12px;color:${t.textMuted};margin-bottom:10px">Tên gọi của bạn...</div>
+            <div style="background:${t.primary};color:#fff;border-radius:${br};padding:12px;text-align:center;font-size:13px;font-weight:800">${esc(b.onboardingNext)} →</div>
+          </div>`);
+      }
+
+      // 5 Bottom tabs: Hôm nay | Tiến độ | Scan | Form Check | Hồ sơ
+      tb.style.background = t.surface;
+      tb.style.borderTopColor = t.border;
+      const tabDefs = [
+        ['home', '⌂'], ['progress', '▊'], ['scan', '◎'], ['formCheck', '🧍'], ['profile', '●'],
+      ];
+      tb.innerHTML = tabDefs.map(([k, ic]) => {
+        const isA = activeScreen === k;
+        return `<button class="p-tab" data-ptab="${k}" style="color:${isA ? t.primaryDark : t.textMuted}">
+          <span class="pt-icon" style="background:${isA ? t.primarySoft : 'transparent'}">${ic}</span>
+          <span>${esc(c.tabLabels[k])}</span>
+        </button>`;
+      }).join('');
+
+      // Attach click-to-edit handlers inside phone
+      body.querySelectorAll('[data-edit-block]').forEach((el) => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          selectBlock(el.dataset.editBlock);
+        };
+      });
+      tb.querySelectorAll('[data-ptab]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          activeScreen = btn.dataset.ptab;
+          selectedBlock = 'tabLabels';
+          activeTool = 'visual';
+          syncNavState();
+          renderPhone();
+          renderInspector();
+        };
+      });
+    }
+
+    function renderInspector() {
+      const titleEl = document.getElementById('inspTitle');
+      const subEl = document.getElementById('inspSub');
+      const body = document.getElementById('inspBody');
+      if (!config) return;
+
+      if (activeTool === 'design') {
+        titleEl.textContent = '🎨 Design & Theme';
+        subEl.textContent = 'Đổi bộ màu mẫu, từng mã màu, bo góc, cỡ chữ và mật độ.';
+        body.innerHTML = `
+          <div class="group">
+            <h3>Bộ màu mẫu (1 chạm)</h3>
+            <div class="preset-grid">
+              ${PRESETS.map((p) => `
+                <button class="preset-card ${config.presetId === p.id ? 'active' : ''}" data-preset="${p.id}">
+                  <div class="swatches">
+                    <span class="sw" style="background:${p.theme.primary}"></span>
+                    <span class="sw" style="background:${p.theme.background}"></span>
+                    <span class="sw" style="background:${p.theme.heroBg}"></span>
+                    <span class="sw" style="background:${p.theme.text}"></span>
+                  </div>
+                  <b style="font-size:11.5px;color:var(--text)">${p.name}</b>
+                </button>`).join('')}
+            </div>
+          </div>
+          <div class="group">
+            <h3>Màu chi tiết</h3>
+            <div class="c-grid">
+              ${COLOR_FIELDS.map(([k, lbl]) => `
+                <label class="c-item">
+                  <input type="color" data-ck="${k}" value="${config.theme[k] || '#9AA73E'}" />
+                  <div><b>${lbl}</b><span id="hx-${k}">${config.theme[k]}</span></div>
+                </label>`).join('')}
+            </div>
+          </div>
+          <div class="group">
+            <h3>Hình khối &amp; Cỡ chữ</h3>
+            <div class="field"><label>Bo góc thẻ</label><div class="slider-row"><input type="range" id="sCardR" min="10" max="28" value="${config.theme.cardRadius}" /><span class="slider-val" id="vCardR">${config.theme.cardRadius}px</span></div></div>
+            <div class="field"><label>Bo góc nút</label><div class="slider-row"><input type="range" id="sBtnR" min="6" max="24" value="${config.theme.buttonRadius}" /><span class="slider-val" id="vBtnR">${config.theme.buttonRadius}px</span></div></div>
+            <div class="field"><label>Tỷ lệ chữ</label><div class="slider-row"><input type="range" id="sFont" min="0.9" max="1.15" step="0.01" value="${config.theme.fontScale}" /><span class="slider-val" id="vFont">${Number(config.theme.fontScale).toFixed(2)}x</span></div></div>
+            <div class="field"><label>Mật độ</label><div class="seg-group">${[['compact','Gọn'],['comfortable','Vừa'],['airy','Thoáng']].map(([k,l])=>`<button class="seg-opt ${config.theme.density===k?'active':''}" data-den="${k}">${l}</button>`).join('')}</div></div>
+          </div>`;
+
+        body.querySelectorAll('[data-preset]').forEach((b) => {
+          b.onclick = () => {
+            const p = PRESETS.find((x) => x.id === b.dataset.preset);
+            config.presetId = p.id;
+            config.theme = { ...config.theme, ...p.theme };
+            renderAll();
+          };
+        });
+        body.querySelectorAll('[data-ck]').forEach((inp) => {
+          inp.oninput = () => {
+            const k = inp.dataset.ck;
+            config.theme[k] = inp.value;
+            config.presetId = 'custom';
+            document.getElementById('hx-' + k).textContent = inp.value;
+            renderPhone();
+          };
+        });
+        document.getElementById('sCardR').oninput = (e) => { config.theme.cardRadius = +e.target.value; document.getElementById('vCardR').textContent = e.target.value + 'px'; renderPhone(); };
+        document.getElementById('sBtnR').oninput = (e) => { config.theme.buttonRadius = +e.target.value; document.getElementById('vBtnR').textContent = e.target.value + 'px'; renderPhone(); };
+        document.getElementById('sFont').oninput = (e) => { config.theme.fontScale = +e.target.value; document.getElementById('vFont').textContent = (+e.target.value).toFixed(2) + 'x'; renderPhone(); };
+        body.querySelectorAll('[data-den]').forEach((b) => { b.onclick = () => { config.theme.density = b.dataset.den; renderAll(); }; });
+        return;
+      }
+
+      if (activeTool === 'layout') {
+        titleEl.textContent = '🧩 Bố cục UX/UI';
+        subEl.textContent = 'Bật/tắt & sắp xếp lại thứ tự từng khối hiển thị trên App.';
+        const secHtml = (key, arr) => arr.map((s, i) => `
+          <div class="sec-row">
+            <span class="s-lbl">${esc(s.label)}</span>
+            <button class="mini-btn" data-mv="${key}" data-i="${i}" data-d="-1" ${i===0?'disabled':''}>↑</button>
+            <button class="mini-btn" data-mv="${key}" data-i="${i}" data-d="1" ${i===arr.length-1?'disabled':''}>↓</button>
+            <label class="toggle"><input type="checkbox" data-tg="${key}" data-i="${i}" ${s.enabled?'checked':''}/><span class="toggle-track"></span></label>
+          </div>`).join('');
+
+        body.innerHTML = `
+          <div class="group">
+            <h3>Cờ tính năng</h3>
+            <div class="sec-row"><span class="s-lbl">Hiện Quét mã vạch (Scan)</span><label class="toggle"><input type="checkbox" id="fBc" ${config.ux.showBarcodeTab?'checked':''}/><span class="toggle-track"></span></label></div>
+            <div class="sec-row"><span class="s-lbl">Hiện AI Coach (Tiến độ)</span><label class="toggle"><input type="checkbox" id="fCoach" ${config.ux.showAiCoach?'checked':''}/><span class="toggle-track"></span></label></div>
+          </div>
+          <div class="group"><h3>Màn hình Hôm nay</h3>${secHtml('homeSections', config.ux.homeSections)}</div>
+          <div class="group"><h3>Màn hình Tiến độ</h3>${secHtml('progressSections', config.ux.progressSections)}</div>`;
+
+        document.getElementById('fBc').onchange = (e) => { config.ux.showBarcodeTab = e.target.checked; renderPhone(); };
+        document.getElementById('fCoach').onchange = (e) => { config.ux.showAiCoach = e.target.checked; renderPhone(); };
+        body.querySelectorAll('[data-mv]').forEach((b) => {
+          b.onclick = () => {
+            const arr = config.ux[b.dataset.mv];
+            const i = +b.dataset.i, j = i + +b.dataset.d;
+            if (j < 0 || j >= arr.length) return;
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+            renderInspector(); renderPhone();
+          };
+        });
+        body.querySelectorAll('[data-tg]').forEach((chk) => {
+          chk.onchange = () => { config.ux[chk.dataset.tg][+chk.dataset.i].enabled = chk.checked; renderPhone(); };
+        });
+        return;
+      }
+
+      if (activeTool === 'data') {
+        titleEl.textContent = '🍜 Món ăn & Huy chương';
+        subEl.textContent = 'Quản lý dữ liệu CMS đồng bộ thẳng xuống App.';
+        body.innerHTML = `
+          <div class="group">
+            <h3>Thêm món ăn CMS</h3>
+            <div class="field"><label>Tên món *</label><input type="text" id="fn" placeholder="VD: Bún cá rô đồng" /></div>
+            <div class="row3">
+              <div class="field"><label>Emoji</label><input type="text" id="fe" value="🍜" /></div>
+              <div class="field"><label>Calo *</label><input type="number" id="fc" placeholder="410" /></div>
+              <div class="field"><label>Gram</label><input type="number" id="fg" value="400" /></div>
+            </div>
+            <div class="row3">
+              <div class="field"><label>Đạm (g)</label><input type="number" id="fp" value="22" /></div>
+              <div class="field"><label>Carb (g)</label><input type="number" id="fca" value="52" /></div>
+              <div class="field"><label>Béo (g)</label><input type="number" id="ff" value="10" /></div>
+            </div>
+            <div class="field">
+              <label>Danh mục món ăn</label>
+              <select id="fcat">
+                <option value="rice_noodle">Cơm &amp; Bún Phở</option>
+                <option value="diet_protein">Ăn kiêng / Gym</option>
+                <option value="western">Món Âu</option>
+                <option value="drink">Đồ uống</option>
+                <option value="snack_fruit">Ăn vặt &amp; Trái cây</option>
+                <option value="side_veg">Rau &amp; Món kèm</option>
+              </select>
+            </div>
+            <button class="btn-primary" id="addF" style="width:100%">+ Thêm món ăn</button>
+            <div style="margin-top:10px">
+              ${config.managedFoods.length ? config.managedFoods.map((f, i) => `
+                <div class="food-row">
+                  <span style="font-size:20px">${esc(f.emoji)}</span>
+                  <div class="fi"><strong>${esc(f.name)}</strong><small>${f.calories} kcal · P${f.protein} C${f.carbs} F${f.fat}${f.id && String(f.id).startsWith('scan-') ? ' · Tự học từ Scan' : ''}</small></div>
+                  <button class="btn-danger" data-df="${i}">Xóa</button>
+                </div>`).join('') : '<small style="color:var(--muted)">Chưa có món ăn CMS/tự học nào. Kho mặc định đã có sẵn 580 món Việt &amp; Âu.</small>'}
+            </div>
+          </div>
+          <div class="group">
+            <h3>Huy chương thành tích</h3>
+            ${config.achievements.map((a, i) => `
+              <div class="food-row" style="flex-wrap:wrap">
+                <input type="text" value="${esc(a.icon)}" data-ach="${i}" data-k="icon" style="width:40px;text-align:center;border:1px solid var(--border);border-radius:7px;padding:4px" />
+                <input type="text" value="${esc(a.title)}" data-ach="${i}" data-k="title" style="flex:1;border:1px solid var(--border);border-radius:7px;padding:5px 7px;font-weight:700;font-size:12px" />
+                <input type="number" value="${a.target}" data-ach="${i}" data-k="target" style="width:66px;border:1px solid var(--border);border-radius:7px;padding:5px 6px;font-size:12px" />
+                <input type="text" value="${esc(a.subtitle)}" data-ach="${i}" data-k="subtitle" style="width:100%;border:1px solid var(--border);border-radius:7px;padding:5px 7px;font-size:11px;margin-top:3px" />
+              </div>`).join('')}
+          </div>`;
+
+        document.getElementById('addF').onclick = () => {
+          const name = document.getElementById('fn').value.trim();
+          const cal = +document.getElementById('fc').value;
+          if (!name || !cal) { toast('Nhập tên món & calo!'); return; }
+          config.managedFoods.unshift({
+            id: 'cms-' + Date.now(), name, aliases: [name.toLowerCase()],
+            category: document.getElementById('fcat').value || 'rice_noodle', unitLabel: '1 phần',
+            defaultGrams: +document.getElementById('fg').value || 250,
+            calories: cal, protein: +document.getElementById('fp').value || 0,
+            carbs: +document.getElementById('fca').value || 0,
+            fat: +document.getElementById('ff').value || 0,
+            oilSensitive: true, emoji: document.getElementById('fe').value || '🍜',
+            description: 'Món ăn quản lý từ CaloViệt Visual CMS.',
+          });
+          renderInspector(); renderPhone(); toast('Đã thêm "' + name + '"');
+        };
+        body.querySelectorAll('[data-df]').forEach((b) => {
+          b.onclick = () => { config.managedFoods.splice(+b.dataset.df, 1); renderInspector(); renderPhone(); };
+        });
+        body.querySelectorAll('[data-ach]').forEach((el) => {
+          el.oninput = () => {
+            const k = el.dataset.k;
+            config.achievements[+el.dataset.ach][k] = k === 'target' ? +el.value : el.value;
+            renderPhone();
+          };
+        });
+        return;
+      }
+
+      if (activeTool === 'system') {
+        titleEl.textContent = '🤖 AI & Hệ thống';
+        subEl.textContent = 'Cấu hình 1 key AI miễn phí tại đây để TẤT CẢ người dùng dùng chung Gemini AI không cần tự nhập key.';
+        body.innerHTML = `
+          <div class="group">
+            <h3>AI Miễn phí dùng chung cho mọi người dùng</h3>
+            <p style="font-size:11.5px;color:var(--muted);line-height:1.45;margin-bottom:10px">
+              ${config.ai?.hasServerKey
+                ? '🟢 <b>Đã bật Cloud AI Proxy</b> — mọi người dùng đang chạy AI thật qua server.'
+                : '🌿 <b>Đang chạy AI miễn phí tích hợp</b> (MediaPipe Vision + Web Speech tiếng Việt + 580 món Việt &amp; Âu). Dán 1 Gemini API Key miễn phí từ <b>aistudio.google.com/apikey</b> rồi bấm Lưu để nâng cấp lên Gemini 4 Hydrogen dùng chung!'}
+            </p>
+            <div class="field">
+              <label>Gemini API Key (Miễn phí · Ưu tiên số 1)</label>
+              <input type="password" id="aiKey" value="${esc(config.ai?.geminiApiKey || '')}" placeholder="AIzaSy..." />
+            </div>
+            <div class="field">
+              <label>Model Gemini</label>
+              <select id="aiModel">
+                <option value="gemini-4-hydrogen" ${config.ai?.geminiModel !== 'gemini-3.5-flash-lite' ? 'selected' : ''}>Gemini 4 Hydrogen (Khuyên dùng · tự fallback 3.5 Lite)</option>
+                <option value="gemini-3.5-flash-lite" ${config.ai?.geminiModel === 'gemini-3.5-flash-lite' ? 'selected' : ''}>Gemini 3.5 Flash-Lite (Tiết kiệm quota)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>OpenRouter API Key (Tùy chọn · dự phòng free)</label>
+              <input type="password" id="orKey" value="${esc(config.ai?.openrouterApiKey || '')}" placeholder="sk-or-v1-..." />
+            </div>
+            <button class="btn-sec" id="testAiBtn" style="width:100%">Kiểm tra kết nối Gemini</button>
+            ${geminiTestResult ? `<div class="test-box ${geminiTestResult.ok ? 'test-ok' : 'test-err'}">${esc(geminiTestResult.text)}</div>` : ''}
+          </div>
+          <div class="group">
+            <h3>Xuất / Nhập cấu hình CMS (JSON)</h3>
+            <button class="btn-sec" id="expCfgBtn" style="width:100%;margin-bottom:8px">Sao chép JSON cấu hình hiện tại</button>
+            <div class="field"><textarea id="impCfg" placeholder="Dán JSON cấu hình vào đây để khôi phục..."></textarea></div>
+            <button class="btn-primary" id="impCfgBtn" style="width:100%">Nhập JSON cấu hình</button>
+          </div>`;
+
+        document.getElementById('aiKey').oninput = (e) => { config.ai.geminiApiKey = e.target.value; };
+        document.getElementById('orKey').oninput = (e) => { config.ai.openrouterApiKey = e.target.value; };
+        document.getElementById('aiModel').onchange = (e) => { config.ai.geminiModel = e.target.value; renderPhone(); };
+        document.getElementById('testAiBtn').onclick = async () => {
+          geminiTestResult = { ok: true, text: 'Đang kiểm tra kết nối...' };
+          renderInspector();
+          const res = await fetch('/api/test-gemini', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ apiKey: config.ai.geminiApiKey, model: config.ai.geminiModel }),
+          });
+          const data = await res.json();
+          geminiTestResult = data.ok
+            ? { ok: true, text: '✓ ' + data.reply }
+            : { ok: false, text: '✗ ' + (data.error || 'Lỗi kết nối') };
+          renderInspector();
+        };
+        document.getElementById('expCfgBtn').onclick = async () => {
+          const txt = JSON.stringify(config, null, 2);
+          try { await navigator.clipboard.writeText(txt); toast('Đã sao chép JSON cấu hình!'); }
+          catch { document.getElementById('impCfg').value = txt; toast('Đã hiển thị JSON trong ô bên dưới'); }
+        };
+        document.getElementById('impCfgBtn').onclick = () => {
+          try {
+            const p = JSON.parse(document.getElementById('impCfg').value);
+            if (!p.theme || !p.content || !p.ux) throw new Error();
+            config = p; renderAll(); toast('Đã nạp JSON — bấm Lưu để đẩy lên App!');
+          } catch { toast('JSON không hợp lệ!'); }
+        };
+        return;
+      }
+
+      // DEFAULT: VISUAL CONTEXTUAL INSPECTOR
+      const bindContent = (key) => {
+        const el = document.querySelector(`[data-c="${key}"]`);
+        if (el) el.oninput = () => { config.content[key] = el.value; renderPhone(); };
+      };
+      const bindButton = (key) => {
+        const el = document.querySelector(`[data-btn="${key}"]`);
+        if (el) el.oninput = () => { config.content.buttons[key] = el.value; renderPhone(); };
+      };
+      const btnField = (key, label) =>
+        `<div class="field"><label>${label}</label><input type="text" data-btn="${key}" value="${esc(config.content.buttons[key])}" /></div>`;
+      if (!config.content.buttons) config.content.buttons = { ...DEFAULT_BUTTONS };
+
+      if (activeTool === 'buttons') {
+        titleEl.textContent = '🔘 Chỉnh chữ trên tất cả nút bấm';
+        subEl.textContent = 'Thay đổi cập nhật ngay trên màn hình xem trước bên cạnh.';
+        body.innerHTML = `
+          <div class="group">
+            <h3>Trang chủ — 3 nút thao tác nhanh</h3>
+            ${btnField('quickPhotoTitle', 'Nút 1 — Tiêu đề')}
+            ${btnField('quickPhotoSub', 'Nút 1 — Dòng phụ')}
+            ${btnField('quickBarcodeTitle', 'Nút 2 — Tiêu đề')}
+            ${btnField('quickBarcodeSub', 'Nút 2 — Dòng phụ')}
+            ${btnField('quickVoiceTitle', 'Nút 3 — Tiêu đề')}
+            ${btnField('quickVoiceSub', 'Nút 3 — Dòng phụ')}
+          </div>
+          <div class="group">
+            <h3>Trang chủ — Nước, Vận động &amp; Gợi ý</h3>
+            ${btnField('waterMinus', 'Nút trừ nước')}
+            ${btnField('waterPlus', 'Nút cộng nước')}
+            ${btnField('addExercise', 'Nút thêm vận động')}
+            ${btnField('suggestSelect', 'Nút chọn món gợi ý')}
+          </div>
+          <div class="group">
+            <h3>Màn Scan &amp; Kho món Việt</h3>
+            ${btnField('scanLibraryTitle', 'Lối tắt Kho món — Tiêu đề')}
+            ${btnField('scanLibrarySub', 'Lối tắt Kho món — Dòng phụ')}
+            ${btnField('scanCapturePhoto', 'Nút Chụp ảnh')}
+            ${btnField('scanPickLibrary', 'Nút Thư viện')}
+          </div>
+          <div class="group">
+            <h3>Form Check, Hồ sơ &amp; Onboarding</h3>
+            ${btnField('formCheckUpload', 'Nút tải video Form Check')}
+            ${btnField('profileUpdateWeight', 'Nút cập nhật cân nặng')}
+            ${btnField('profileResetPlan', 'Nút thiết lập lại kế hoạch')}
+            ${btnField('onboardingNext', 'Nút Tiếp tục (Onboarding)')}
+            ${btnField('onboardingStart', 'Nút Bắt đầu (Onboarding)')}
+          </div>`;
+        Object.keys(DEFAULT_BUTTONS).forEach(bindButton);
+        return;
+      }
+
+      if (selectedBlock === 'quickActions') {
+        titleEl.textContent = '✎ Chỉnh: 3 nút thao tác nhanh';
+        subEl.textContent = 'Sửa chữ hiển thị trên cả 3 nút ở Trang chủ và thanh tab màn Scan.';
+        body.innerHTML = `<div class="group">
+          ${btnField('quickPhotoTitle', 'Nút 1 — Tiêu đề')}
+          ${btnField('quickPhotoSub', 'Nút 1 — Dòng phụ')}
+          ${btnField('quickBarcodeTitle', 'Nút 2 — Tiêu đề')}
+          ${btnField('quickBarcodeSub', 'Nút 2 — Dòng phụ')}
+          ${btnField('quickVoiceTitle', 'Nút 3 — Tiêu đề')}
+          ${btnField('quickVoiceSub', 'Nút 3 — Dòng phụ')}
+          <div class="toggle-row" style="margin-top:8px">
+            <span style="font-size:12px;font-weight:700">Hiện nút Mã vạch</span>
+            <label class="switch"><input type="checkbox" id="qaBarcode" ${config.ux.showBarcodeTab ? 'checked' : ''} /><span class="slider"></span></label>
+          </div>
+        </div>`;
+        ['quickPhotoTitle','quickPhotoSub','quickBarcodeTitle','quickBarcodeSub','quickVoiceTitle','quickVoiceSub'].forEach(bindButton);
+        document.getElementById('qaBarcode').onchange = (e) => { config.ux.showBarcodeTab = e.target.checked; renderPhone(); };
+      } else if (selectedBlock === 'suggestButtons') {
+        titleEl.textContent = '✎ Chỉnh: Nút gợi ý bữa ăn';
+        subEl.textContent = 'Nhãn nút chọn nhanh trên thẻ gợi ý bữa tiếp theo.';
+        body.innerHTML = `<div class="group">${btnField('suggestSelect', 'Chữ nút chọn món')}</div>`;
+        bindButton('suggestSelect');
+      } else if (selectedBlock === 'waterButtons') {
+        titleEl.textContent = '✎ Chỉnh: Nút nước uống';
+        subEl.textContent = 'Nhãn 2 nút trừ / cộng lượng nước hằng ngày.';
+        body.innerHTML = `<div class="group">${btnField('waterMinus', 'Nút trừ nước')}${btnField('waterPlus', 'Nút cộng nước')}</div>`;
+        bindButton('waterMinus'); bindButton('waterPlus');
+      } else if (selectedBlock === 'libraryShortcut') {
+        titleEl.textContent = '✎ Chỉnh: Nút Kho món Việt';
+        subEl.textContent = 'Thẻ lối tắt mở modal 59+ món Việt ở màn Scan.';
+        body.innerHTML = `<div class="group">${btnField('scanLibraryTitle', 'Tiêu đề nút')}${btnField('scanLibrarySub', 'Dòng phụ mô tả')}</div>`;
+        bindButton('scanLibraryTitle'); bindButton('scanLibrarySub');
+      } else if (selectedBlock === 'scanButtons') {
+        titleEl.textContent = '✎ Chỉnh: Nút màn Scan';
+        subEl.textContent = 'Nhãn 2 nút chính trong khung chụp bữa ăn.';
+        body.innerHTML = `<div class="group">${btnField('scanCapturePhoto', 'Nút Chụp ảnh')}${btnField('scanPickLibrary', 'Nút Thư viện')}</div>`;
+        bindButton('scanCapturePhoto'); bindButton('scanPickLibrary');
+      } else if (selectedBlock === 'formCheckUploadBtn') {
+        titleEl.textContent = '✎ Chỉnh: Nút Form Check';
+        subEl.textContent = 'Nhãn nút tải video tập luyện.';
+        body.innerHTML = `<div class="group">${btnField('formCheckUpload', 'Chữ nút tải video')}</div>`;
+        bindButton('formCheckUpload');
+      } else if (selectedBlock === 'profileButtons') {
+        titleEl.textContent = '✎ Chỉnh: Nút trang Hồ sơ';
+        subEl.textContent = 'Nhãn nút cập nhật cân nặng & thiết lập lại kế hoạch.';
+        body.innerHTML = `<div class="group">${btnField('profileUpdateWeight', 'Nút cập nhật cân nặng')}${btnField('profileResetPlan', 'Nút thiết lập lại')}</div>`;
+        bindButton('profileUpdateWeight'); bindButton('profileResetPlan');
+      } else if (selectedBlock === 'header') {
+        titleEl.textContent = '✎ Chỉnh: Lời chào & Thương hiệu';
+        subEl.textContent = 'Đổi tên ứng dụng và tiền tố chào hỏi.';
+        body.innerHTML = `<div class="group">
+          <div class="field"><label>Tên ứng dụng</label><input type="text" data-c="appName" value="${esc(config.content.appName)}" /></div>
+          <div class="field"><label>Tiền tố lời chào</label><input type="text" data-c="greetingPrefix" value="${esc(config.content.greetingPrefix)}" /></div>
+        </div>`;
+        bindContent('appName'); bindContent('greetingPrefix');
+      } else if (selectedBlock === 'dashboard') {
+        titleEl.textContent = '✎ Chỉnh: Vòng Calo & Macro';
+        subEl.textContent = 'Khẩu hiệu phía trên biểu đồ vòng & màu nhấn nhanh.';
+        body.innerHTML = `<div class="group">
+          <div class="field"><label>Khẩu hiệu Hero</label><input type="text" data-c="heroTagline" value="${esc(config.content.heroTagline)}" /></div>
+          <div class="c-grid" style="margin-top:8px">
+            <label class="c-item"><input type="color" id="qp" value="${config.theme.primary}" /><div><b>Màu vòng</b><span>${config.theme.primary}</span></div></label>
+            <label class="c-item"><input type="color" id="qs" value="${config.theme.surface}" /><div><b>Nền thẻ</b><span>${config.theme.surface}</span></div></label>
+          </div>
+        </div>`;
+        bindContent('heroTagline');
+        document.getElementById('qp').oninput = (e) => { config.theme.primary = e.target.value; renderPhone(); };
+        document.getElementById('qs').oninput = (e) => { config.theme.surface = e.target.value; renderPhone(); };
+      } else if (selectedBlock === 'quote') {
+        titleEl.textContent = '✎ Chỉnh: Câu trích dẫn động lực';
+        subEl.textContent = 'Hiển thị trên cả Hôm nay và dưới Thành tích.';
+        body.innerHTML = `<div class="group">
+          <div class="field"><label>Nội dung câu nói</label><textarea data-c="dailyQuote">${esc(config.content.dailyQuote)}</textarea></div>
+          <div class="field"><label>Tác giả / Lời nhắn</label><input type="text" data-c="dailyQuoteAuthor" value="${esc(config.content.dailyQuoteAuthor)}" /></div>
+        </div>`;
+        bindContent('dailyQuote'); bindContent('dailyQuoteAuthor');
+      } else if (selectedBlock === 'formCheckBanner') {
+        titleEl.textContent = '✎ Chỉnh: Vận động & AI Form Check';
+        subEl.textContent = 'Cập nhật tiêu đề, mô tả Form Check & nút thêm vận động.';
+        body.innerHTML = `<div class="group">
+          <div class="field"><label>Tiêu đề</label><input type="text" data-c="formCheckTitle" value="${esc(config.content.formCheckTitle)}" /></div>
+          <div class="field"><label>Mô tả ngắn</label><textarea data-c="formCheckSubtitle">${esc(config.content.formCheckSubtitle)}</textarea></div>
+          ${btnField('addExercise', 'Chữ nút thêm vận động')}
+        </div>`;
+        bindContent('formCheckTitle'); bindContent('formCheckSubtitle'); bindButton('addExercise');
+      } else if (selectedBlock === 'tabLabels') {
+        titleEl.textContent = '✎ Chỉnh: Thanh điều hướng (5 Tab)';
+        subEl.textContent = 'Sửa tên cả 5 tab trên thanh bar dưới cùng.';
+        body.innerHTML = `<div class="group">
+          ${[['home','Tab 1 (Home)'],['progress','Tab 2 (Progress)'],['scan','Tab 3 (Scan)'],['formCheck','Tab 4 (Form Check)'],['profile','Tab 5 (Profile)']].map(([k,l])=>`
+            <div class="field"><label>${l}</label><input type="text" data-tl="${k}" value="${esc(config.content.tabLabels[k])}" /></div>`).join('')}
+        </div>`;
+        body.querySelectorAll('[data-tl]').forEach((el) => {
+          el.oninput = () => { config.content.tabLabels[el.dataset.tl] = el.value; renderPhone(); };
+        });
+      } else if (selectedBlock === 'onboarding') {
+        titleEl.textContent = '✎ Chỉnh: Màn Onboarding';
+        subEl.textContent = 'Nội dung màn chào & chữ nút bấm Onboarding.';
+        body.innerHTML = `<div class="group">
+          <div class="field"><label>Tiêu đề Onboarding</label><input type="text" data-c="onboardingTitle" value="${esc(config.content.onboardingTitle)}" /></div>
+          <div class="field"><label>Mô tả Onboarding</label><textarea data-c="onboardingSubtitle">${esc(config.content.onboardingSubtitle)}</textarea></div>
+          ${btnField('onboardingNext', 'Nút Tiếp tục')}
+          ${btnField('onboardingStart', 'Nút Bắt đầu (bước cuối)')}
+        </div>`;
+        bindContent('onboardingTitle'); bindContent('onboardingSubtitle'); bindButton('onboardingNext'); bindButton('onboardingStart');
+      } else if (selectedBlock === 'transparency') {
+        titleEl.textContent = '✎ Chỉnh: Ghi chú minh bạch calo';
+        subEl.textContent = 'Hiển thị ở cuối trang Hồ sơ.';
+        body.innerHTML = `<div class="group"><div class="field"><label>Nội dung ghi chú</label><textarea data-c="transparencyNote">${esc(config.content.transparencyNote)}</textarea></div></div>`;
+        bindContent('transparencyNote');
+      } else if (selectedBlock === 'achievements') {
+        activeTool = 'data'; syncNavState(); renderInspector();
+      } else if (selectedBlock === 'featureFlags' || selectedBlock.startsWith('sec-')) {
+        activeTool = 'layout'; syncNavState(); renderInspector();
+      } else {
+        titleEl.textContent = '📱 Trình sửa trực quan';
+        subEl.textContent = 'Chạm bất kỳ thành phần nào trên điện thoại bên cạnh để chỉnh sửa trực tiếp.';
+        body.innerHTML = `<div class="group"><p style="font-size:12px;color:var(--muted);line-height:1.5">Bạn có thể bấm vào <b>Lời chào</b>, <b>Vòng Calo</b>, <b>Câu động lực</b>, <b>AI Form Check</b>, <b>Thanh 5 Tab</b>, hoặc chuyển sang các công cụ bên trái để chỉnh Theme, Bố cục, Món ăn &amp; Gemini AI.</p></div>`;
+      }
+    }
+
+    function renderAll() {
+      syncNavState();
+      renderPhone();
+      renderInspector();
+    }
+
+    document.querySelectorAll('.rail-btn').forEach((btn) => {
+      btn.onclick = () => {
+        activeTool = btn.dataset.tool;
+        renderAll();
+      };
+    });
+    document.querySelectorAll('#screenSwitcher .stage-pill').forEach((btn) => {
+      btn.onclick = () => {
+        activeScreen = btn.dataset.screen;
+        activeTool = 'visual';
+        selectedBlock =
+          activeScreen === 'onboarding' ? 'onboarding' :
+          activeScreen === 'formCheck' ? 'formCheckBanner' :
+          activeScreen === 'profile' ? 'transparency' : 'dashboard';
+        renderAll();
+      };
+    });
+
+    document.getElementById('saveBtn').onclick = async () => {
+      const res = await fetch('/api/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(config),
+      });
+      config = await res.json();
+      document.getElementById('syncBadge').textContent =
+        'Đã lưu: ' + new Date(config.updatedAt).toLocaleTimeString('vi-VN');
+      toast('✅ Đã lưu & đẩy trực tiếp lên App!');
+    };
+
+    document.getElementById('resetBtn').onclick = async () => {
+      if (!confirm('Khôi phục toàn bộ Design, Nội dung & Bố cục về mẫu Olive Tối giản mặc định?')) return;
+      const res = await fetch('/api/config/reset', { method: 'POST' });
+      config = await res.json();
+      document.getElementById('syncBadge').textContent =
+        'Đã khôi phục: ' + new Date(config.updatedAt).toLocaleTimeString('vi-VN');
+      renderAll();
+      toast('Đã khôi phục mặc định');
+    };
+
+    loadConfig();
+  </script>
+</body>
+</html>
