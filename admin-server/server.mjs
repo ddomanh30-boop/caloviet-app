@@ -1129,9 +1129,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+
 server.listen(PORT, '0.0.0.0', () => {
   const cfg = readConfig();
   const hasWeb = fs.existsSync(path.join(APP_DIST_DIR, 'index.html'));
+  const lazyVision = process.env.FREE_VISION_LAZY === 'true' || Boolean(process.env.RENDER);
   console.log(`\n🌿 CaloViệt Production Server đang chạy tại:`);
   console.log(`   → User App:  http://localhost:${PORT}/ ${hasWeb ? '(Expo Web Bundle)' : '(chưa build web — chạy npm run build:web)'}`);
   console.log(`   → Admin CMS: http://localhost:${PORT}/admin ${ADMIN_PASSWORD ? '(đã bảo vệ mật khẩu)' : '(chưa đặt ADMIN_PASSWORD)'}`);
@@ -1139,7 +1143,11 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`   → Shared AI: ${cfg.ai?.hasServerKey ? 'Đã bật Cloud Key dùng chung + Free Food-101 fallback' : 'Free Food-101 Vision AI tích hợp (0 cần key)'}`);
   console.log(`   → Pose Web:  http://localhost:${PORT}/pose-analyzer`);
   console.log(`   → File:      ${CONFIG_PATH}\n`);
-  warmupFreeVision().catch(() => {});
+  if (lazyVision) {
+    console.log('   → Free Vision: Lazy mode (tự nạp khi cần để tiết kiệm RAM trên Render Free)\n');
+  } else {
+    warmupFreeVision().catch(() => {});
+  }
 
   const keepAliveUrl = String(process.env.PUBLIC_KEEPALIVE_URL || '').trim();
   if (keepAliveUrl) {

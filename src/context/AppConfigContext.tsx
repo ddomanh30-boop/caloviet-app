@@ -142,7 +142,7 @@ export function AppConfigProvider({ children }: { children: React.ReactNode }) {
     if (!base) return false;
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 3500);
+      const timeout = setTimeout(() => controller.abort(), 15000);
       const res = await fetch(`${base}/api/config`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
@@ -181,12 +181,23 @@ export function AppConfigProvider({ children }: { children: React.ReactNode }) {
           updatedAtRef.current = parsed.updatedAt;
           setConfig(parsed);
         }
-        const initialUrl =
-          Platform.OS === 'web'
-            ? getDefaultBackendUrl()
-            : savedUrl && savedUrl.trim()
-              ? savedUrl.trim()
-              : getDefaultBackendUrl();
+        const defaultUrl = getDefaultBackendUrl();
+        let initialUrl = defaultUrl;
+        if (Platform.OS !== 'web' && savedUrl && savedUrl.trim()) {
+          const cleanSaved = savedUrl.trim().replace(/\/+$/, '');
+          const isStaleTemp =
+            cleanSaved !== defaultUrl &&
+            (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(cleanSaved) ||
+              /^http:\/\/192\.168\./i.test(cleanSaved) ||
+              /^http:\/\/10\./i.test(cleanSaved) ||
+              /^http:\/\/localhost/i.test(cleanSaved));
+          if (isStaleTemp && defaultUrl.startsWith('https://')) {
+            initialUrl = defaultUrl;
+            AsyncStorage.setItem(BACKEND_URL_KEY, defaultUrl).catch(() => {});
+          } else {
+            initialUrl = cleanSaved;
+          }
+        }
         backendUrlRef.current = initialUrl;
         setBackendUrlState(initialUrl);
         await fetchFromBackend(initialUrl);

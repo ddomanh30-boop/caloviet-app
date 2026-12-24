@@ -1,12 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { env, pipeline, RawImage } from '@huggingface/transformers';
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-env.cacheDir = path.join(__dirname, '.cache');
-env.allowLocalModels = true;
 
 const MODEL_ID = 'onnx-community/swin-finetuned-food101-ONNX';
 
@@ -117,6 +112,7 @@ const FOOD101_VI_MAP = {
 
 let classifierPromise = null;
 let loadedDtype = null;
+let cachedRawImage = null;
 
 function prettifyLabel(rawLabel) {
   return String(rawLabel || 'Món ăn')
@@ -145,6 +141,11 @@ async function getFoodClassifier() {
   if (classifierPromise) return classifierPromise;
 
   classifierPromise = (async () => {
+    const { env, pipeline, RawImage } = await import('@huggingface/transformers');
+    env.cacheDir = path.join(__dirname, '.cache');
+    env.allowLocalModels = true;
+    cachedRawImage = RawImage;
+
     const dtypesToTry = ['q4', 'q8', 'fp32'];
     let lastError = null;
     for (const dtype of dtypesToTry) {
@@ -193,7 +194,7 @@ export async function analyzeFoodPhotoFree(base64Image, mimeType = 'image/jpeg')
   }
 
   const blob = new Blob([buffer], { type: mimeType || 'image/jpeg' });
-  const image = await RawImage.fromBlob(blob);
+  const image = await cachedRawImage.fromBlob(blob);
   const results = await classifier(image, { topk: 3 });
 
   if (!Array.isArray(results) || results.length === 0) {

@@ -97,26 +97,45 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
 
     try {
       const mimeType = asset.mimeType || 'video/mp4';
-      let uploadRes: Response;
-
+      let bodyPayload: ArrayBuffer | Blob;
       try {
         const fileObj = new ExpoFile(asset.uri);
-        const arrayBuf = await fileObj.arrayBuffer();
-        setAnalyzeProgress(0.12);
-        uploadRes = await fetch(`${base}/api/temp-video`, {
-          method: 'POST',
-          headers: { 'Content-Type': mimeType },
-          body: arrayBuf,
-        });
+        bodyPayload = await fileObj.arrayBuffer();
       } catch {
         const localResp = await fetch(asset.uri);
-        const blob = await localResp.blob();
-        setAnalyzeProgress(0.12);
-        uploadRes = await fetch(`${base}/api/temp-video`, {
-          method: 'POST',
-          headers: { 'Content-Type': mimeType },
-          body: blob,
-        });
+        bodyPayload = await localResp.blob();
+      }
+      setAnalyzeProgress(0.12);
+
+      const retryStatuses = new Set([502, 503, 504, 530]);
+      let uploadRes: Response | null = null;
+      let lastUploadErr: unknown = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(`${base}/api/temp-video`, {
+            method: 'POST',
+            headers: { 'Content-Type': mimeType },
+            body: bodyPayload,
+          });
+          if (!res.ok && attempt === 0 && retryStatuses.has(res.status)) {
+            await new Promise((r) => setTimeout(r, 2000));
+            continue;
+          }
+          uploadRes = res;
+          break;
+        } catch (err) {
+          lastUploadErr = err;
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 2000));
+            continue;
+          }
+        }
+      }
+
+      if (!uploadRes) {
+        throw lastUploadErr instanceof Error
+          ? lastUploadErr
+          : new Error('Không thể kết nối máy chủ để tải video lên.');
       }
 
       if (!uploadRes.ok) {
