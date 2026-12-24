@@ -71,7 +71,7 @@ async function callBackendAi(
   if (!base) return null;
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 18000);
+    const timeout = setTimeout(() => controller.abort(), 45000);
     const res = await fetch(`${base}${endpoint}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -126,7 +126,7 @@ export async function analyzeMealPhotoAuto(params: {
   }
 
   throw new Error(
-    'Trên điện thoại, bạn hãy dùng tab Nói / Gõ hoặc Quét mã vạch (hoặc dán 1 Gemini API Key miễn phí vào CMS để bật chụp ảnh AI cho mọi người dùng).'
+    'Không thể kết nối máy chủ AI miễn phí. Hãy kiểm tra mạng internet hoặc dùng tab Nói / Gõ (chạy cả khi offline).'
   );
 }
 

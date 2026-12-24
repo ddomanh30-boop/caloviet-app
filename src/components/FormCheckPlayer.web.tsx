@@ -109,6 +109,12 @@ function drawOverlay(
     ctx.moveTo(ankle.x * w, h * 0.12);
     ctx.lineTo(ankle.x * w, ankle.y * h);
     ctx.stroke();
+  } else if (exerciseId === 'upper_body') {
+    // Vertical torso stability reference line shoulder -> hip
+    ctx.beginPath();
+    ctx.moveTo(sh.x * w, Math.max(8, sh.y * h - h * 0.08));
+    ctx.lineTo(sh.x * w, Math.min(h - 8, hip.y * h + h * 0.08));
+    ctx.stroke();
   } else {
     // Bicep curl vertical upper arm reference from shoulder
     ctx.beginPath();
@@ -155,7 +161,9 @@ function drawOverlay(
       ? knee
       : exerciseId === 'deadlift'
         ? hip
-        : el;
+        : exerciseId === 'upper_body'
+          ? sh
+          : el;
   if (frame.primaryAngle !== null && vertex) {
     const vx = vertex.x * w;
     const vy = vertex.y * h;

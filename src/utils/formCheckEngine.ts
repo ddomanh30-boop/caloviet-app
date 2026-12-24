@@ -70,6 +70,18 @@ export const FORM_EXERCISES: Record<FormExerciseId, FormExerciseMeta> = {
     targetAngleRange: [30, 58],
     referenceLineDesc: 'Đường thẳng đứng cố định từ khớp vai xuống dọc theo cánh tay trên.',
   },
+  upper_body: {
+    id: 'upper_body',
+    label: 'Thân trên & Máy tập (Vai / Ngực / Lưng)',
+    shortLabel: 'Thân trên',
+    emoji: '🏋️',
+    exerciseActivityId: 'gym',
+    cameraAngleTip: 'Đặt máy ngang vai hoặc hông, quay rõ vai, khuỷu tay, cổ tay và phần thân trên.',
+    primaryAngleLabel: 'Góc mở khớp vai / tay',
+    secondaryAngleLabel: 'Độ ổn định thân trên',
+    targetAngleRange: [35, 115],
+    referenceLineDesc: 'Đường thẳng đứng ổn định thân trên từ vai qua hông.',
+  },
 };
 
 export const FORM_EXERCISE_LIST: FormExerciseMeta[] = [
@@ -77,6 +89,7 @@ export const FORM_EXERCISE_LIST: FormExerciseMeta[] = [
   FORM_EXERCISES.pushup,
   FORM_EXERCISES.deadlift,
   FORM_EXERCISES.bicep_curl,
+  FORM_EXERCISES.upper_body,
 ];
 
 export const FORM_STATUS_COLORS: Record<FormSeverity, string> = {
@@ -245,6 +258,33 @@ const FAULT_LIBRARY: Record<string, Omit<FormFaultGuide, 'count'>> = {
     detail: 'Cánh tay trên giữ gần như bất động và co đủ biên độ.',
     fixSteps: ['Thử thêm tempo hạ tạ 3 giây để tăng hiệu quả phát triển cơ.'],
   },
+  upper_body_shallow: {
+    id: 'upper_body_shallow',
+    severity: 'warn',
+    title: 'Biên độ kéo / ép chưa trọn vẹn',
+    detail: 'Một số rep có biên độ mở khớp vai/tay ngắn hơn rõ rệt so với biên độ lớn nhất trong hiệp.',
+    fixSteps: [
+      'Đi chậm lại và kéo/ép đến hết tầm chuyển động tự nhiên của khớp vai.',
+      'Giữ cơ mục tiêu căng nhẹ 0.5–1 giây ở điểm co tối đa trước khi thả về.',
+    ],
+  },
+  upper_body_swing: {
+    id: 'upper_body_swing',
+    severity: 'bad',
+    title: 'Lắc thân trên / mượn đà lưng',
+    detail: 'Thân trên nghiêng/dao động vượt ngưỡng ổn định (> 28°), dễ san tải sang lưng dưới thay vì vai/ngực/lưng.',
+    fixSteps: [
+      'Tựa chắc ngực/lưng vào đệm máy và gồng nhẹ cơ bụng suốt hiệp tập.',
+      'Giảm nhẹ mức tạ để giữ thân trên cố định, chỉ chuyển động khớp vai và cánh tay.',
+    ],
+  },
+  upper_body_good: {
+    id: 'upper_body_good',
+    severity: 'good',
+    title: 'Kiểm soát vai & thân trên ổn định',
+    detail: 'Thân trên giữ vững trục, biên độ chuyển động đều giữa các rep.',
+    fixSteps: ['Duy trì nhịp chậm rãi (2 giây phát lực, 2–3 giây kiểm soát trả về).'],
+  },
 };
 
 export function calcAngleDeg(
@@ -391,6 +431,29 @@ function evaluateFrame(
     return { primaryAngle: hipAngle, secondaryAngle: torsoLean, status, activeFaults: faults, side, valid };
   }
 
+  if (exerciseId === 'upper_body') {
+    const { side, valid } = pickBestSide(
+      landmarks,
+      [POSE_IDX.LEFT_SHOULDER, POSE_IDX.LEFT_ELBOW, POSE_IDX.LEFT_WRIST, POSE_IDX.LEFT_HIP],
+      [POSE_IDX.RIGHT_SHOULDER, POSE_IDX.RIGHT_ELBOW, POSE_IDX.RIGHT_WRIST, POSE_IDX.RIGHT_HIP]
+    );
+    const sh = landmarks[side === 'left' ? POSE_IDX.LEFT_SHOULDER : POSE_IDX.RIGHT_SHOULDER];
+    const el = landmarks[side === 'left' ? POSE_IDX.LEFT_ELBOW : POSE_IDX.RIGHT_ELBOW];
+    const hip = landmarks[side === 'left' ? POSE_IDX.LEFT_HIP : POSE_IDX.RIGHT_HIP];
+    const shoulderAngle = calcAngleDeg(hip, sh, el);
+    const torsoTilt = calcAngleFromVertical(sh, hip);
+
+    const faults: string[] = [];
+    let status: FormSeverity = 'good';
+    if (torsoTilt > 32) {
+      faults.push('upper_body_swing');
+      status = 'bad';
+    } else if (torsoTilt > 22) {
+      status = 'warn';
+    }
+    return { primaryAngle: shoulderAngle, secondaryAngle: torsoTilt, status, activeFaults: faults, side, valid };
+  }
+
   // bicep_curl
   const { side, valid } = pickBestSide(
     landmarks,
@@ -419,10 +482,12 @@ export function detectExerciseFromPose(
 ): FormExerciseId {
   let horizontalFrames = 0;
   let postureSamples = 0;
+  let upperValidCount = 0;
 
   const kneeAngles: number[] = [];
   const hipAngles: number[] = [];
   const elbowAngles: number[] = [];
+  const shoulderAngles: number[] = [];
 
   for (const rf of rawFrames) {
     const lms = rf.landmarks;
@@ -447,6 +512,19 @@ export function detectExerciseFromPose(
       hipAngles.push(calcAngleDeg(sh, hip, knee));
     }
 
+    const upper = pickBestSide(
+      lms,
+      [POSE_IDX.LEFT_SHOULDER, POSE_IDX.LEFT_ELBOW, POSE_IDX.LEFT_WRIST, POSE_IDX.LEFT_HIP],
+      [POSE_IDX.RIGHT_SHOULDER, POSE_IDX.RIGHT_ELBOW, POSE_IDX.RIGHT_WRIST, POSE_IDX.RIGHT_HIP]
+    );
+    if (upper.valid) {
+      const sh = lms[upper.side === 'left' ? POSE_IDX.LEFT_SHOULDER : POSE_IDX.RIGHT_SHOULDER];
+      const el = lms[upper.side === 'left' ? POSE_IDX.LEFT_ELBOW : POSE_IDX.RIGHT_ELBOW];
+      const hip = lms[upper.side === 'left' ? POSE_IDX.LEFT_HIP : POSE_IDX.RIGHT_HIP];
+      upperValidCount += 1;
+      shoulderAngles.push(calcAngleDeg(hip, sh, el));
+    }
+
     const arm = pickBestSide(
       lms,
       [POSE_IDX.LEFT_SHOULDER, POSE_IDX.LEFT_ELBOW, POSE_IDX.LEFT_WRIST],
@@ -468,15 +546,24 @@ export function detectExerciseFromPose(
   const minKnee = kneeAngles.length > 0 ? Math.min(...kneeAngles) : 180;
   const hipRange = hipAngles.length > 0 ? Math.max(...hipAngles) - Math.min(...hipAngles) : 0;
   const elbowRange = elbowAngles.length > 0 ? Math.max(...elbowAngles) - Math.min(...elbowAngles) : 0;
+  const shoulderRange =
+    shoulderAngles.length > 0 ? Math.max(...shoulderAngles) - Math.min(...shoulderAngles) : 0;
 
   if (kneeRange >= 30 && minKnee < 125) {
     return 'squat';
   }
-  if (hipRange >= 25) {
+  if (hipRange >= 25 && postureSamples >= rawFrames.length * 0.4) {
     return 'deadlift';
   }
-  if (elbowRange >= 35) {
+  if (elbowRange >= 35 && shoulderRange < 35) {
     return 'bicep_curl';
+  }
+  if (
+    upperValidCount >= rawFrames.length * 0.35 ||
+    shoulderRange >= 18 ||
+    upperValidCount > postureSamples
+  ) {
+    return 'upper_body';
   }
   return 'squat';
 }
@@ -514,61 +601,125 @@ export function analyzePoseSequence(
         ? { startThresh: 152, enterThresh: 130, goodDepth: 100, backFault: 'pushup_hip_sag', shallowFault: 'pushup_shallow', goodFault: 'pushup_good' }
         : exerciseId === 'deadlift'
           ? { startThresh: 158, enterThresh: 132, goodDepth: 102, backFault: 'deadlift_back', shallowFault: 'deadlift_shallow', goodFault: 'deadlift_good' }
-          : { startThresh: 145, enterThresh: 112, goodDepth: 62, backFault: 'curl_swing', shallowFault: 'curl_incomplete', goodFault: 'curl_good' };
+          : exerciseId === 'upper_body'
+            ? { startThresh: 0, enterThresh: 0, goodDepth: 0, backFault: 'upper_body_swing', shallowFault: 'upper_body_shallow', goodFault: 'upper_body_good' }
+            : { startThresh: 145, enterThresh: 112, goodDepth: 62, backFault: 'curl_swing', shallowFault: 'curl_incomplete', goodFault: 'curl_good' };
 
   const reps: RepAnalysis[] = [];
-  let inRep = false;
-  let repStartSec = 0;
-  let bottomSec = 0;
-  let bottomAngle = 180;
-  let secondaryPeak = 0;
-  let repFaultSet = new Set<string>();
+  if (exerciseId === 'upper_body') {
+    // Adaptive range-based rep counting for gym machine / shoulder / chest / back videos
+    const range = maxPrimaryAngle - minPrimaryAngle;
+    if (range >= 20) {
+      const lowLine = minPrimaryAngle + range * 0.35;
+      const highLine = minPrimaryAngle + range * 0.68;
+      let inRep = false;
+      let repStartSec = 0;
+      let extremeSec = 0;
+      let repMin = 180;
+      let repMax = 0;
+      let secondaryPeak = 0;
+      let repFaultSet = new Set<string>();
 
-  for (const frame of validList) {
-    const angle = frame.primaryAngle as number;
-    const sec = frame.secondaryAngle ?? 0;
+      for (const frame of validList) {
+        const angle = frame.primaryAngle as number;
+        const sec = frame.secondaryAngle ?? 0;
+        if (!inRep) {
+          if (angle <= lowLine) {
+            inRep = true;
+            repStartSec = frame.timeSec;
+            extremeSec = frame.timeSec;
+            repMin = angle;
+            repMax = angle;
+            secondaryPeak = sec;
+            repFaultSet = new Set(frame.activeFaults);
+          }
+        } else {
+          if (angle < repMin) {
+            repMin = angle;
+            extremeSec = frame.timeSec;
+          }
+          if (angle > repMax) repMax = angle;
+          if (sec > secondaryPeak) secondaryPeak = sec;
+          for (const flt of frame.activeFaults) repFaultSet.add(flt);
+          if (angle >= highLine) {
+            const excursion = Math.max(repMax, angle) - repMin;
+            let status: FormSeverity = 'good';
+            if (repFaultSet.has(cfg.backFault)) {
+              status = 'bad';
+            }
+            if (excursion < Math.max(24, range * 0.65)) {
+              repFaultSet.add(cfg.shallowFault);
+              status = worstSeverity(status, 'warn');
+            }
+            reps.push({
+              repNumber: reps.length + 1,
+              startSec: Math.round(repStartSec * 10) / 10,
+              bottomSec: Math.round(extremeSec * 10) / 10,
+              endSec: Math.round(frame.timeSec * 10) / 10,
+              bottomAngle: Math.round(repMin),
+              secondaryPeak: Math.round(secondaryPeak),
+              status,
+              faults: Array.from(repFaultSet),
+            });
+            inRep = false;
+          }
+        }
+      }
+    }
+  } else {
+    let inRep = false;
+    let repStartSec = 0;
+    let bottomSec = 0;
+    let bottomAngle = 180;
+    let secondaryPeak = 0;
+    let repFaultSet = new Set<string>();
 
-    if (!inRep) {
-      if (angle < cfg.enterThresh) {
-        inRep = true;
-        repStartSec = frame.timeSec;
-        bottomSec = frame.timeSec;
-        bottomAngle = angle;
-        secondaryPeak = sec;
-        repFaultSet = new Set(frame.activeFaults);
-      }
-    } else {
-      if (angle < bottomAngle) {
-        bottomAngle = angle;
-        bottomSec = frame.timeSec;
-      }
-      if (sec > secondaryPeak) {
-        secondaryPeak = sec;
-      }
-      for (const flt of frame.activeFaults) {
-        repFaultSet.add(flt);
-      }
-      if (angle >= cfg.startThresh) {
-        // Close rep
-        let status: FormSeverity = 'good';
-        if (repFaultSet.has(cfg.backFault)) {
-          status = 'bad';
+    for (const frame of validList) {
+      const angle = frame.primaryAngle as number;
+      const sec = frame.secondaryAngle ?? 0;
+
+      if (!inRep) {
+        if (angle < cfg.enterThresh) {
+          inRep = true;
+          repStartSec = frame.timeSec;
+          bottomSec = frame.timeSec;
+          bottomAngle = angle;
+          secondaryPeak = sec;
+          repFaultSet = new Set(frame.activeFaults);
         }
-        if (bottomAngle > cfg.goodDepth) {
-          repFaultSet.add(cfg.shallowFault);
-          status = worstSeverity(status, 'warn');
+      } else {
+        if (angle < bottomAngle) {
+          bottomAngle = angle;
+          bottomSec = frame.timeSec;
         }
-        reps.push({
-          repNumber: reps.length + 1,
-          startSec: Math.round(repStartSec * 10) / 10,
-          bottomSec: Math.round(bottomSec * 10) / 10,
-          endSec: Math.round(frame.timeSec * 10) / 10,
-          bottomAngle: Math.round(bottomAngle),
-          secondaryPeak: Math.round(secondaryPeak),
-          status,
-          faults: Array.from(repFaultSet),
-        });
-        inRep = false;
+        if (sec > secondaryPeak) {
+          secondaryPeak = sec;
+        }
+        for (const flt of frame.activeFaults) {
+          repFaultSet.add(flt);
+        }
+        if (angle >= cfg.startThresh) {
+          // Close rep
+          let status: FormSeverity = 'good';
+          if (repFaultSet.has(cfg.backFault)) {
+            status = 'bad';
+          }
+          if (bottomAngle > cfg.goodDepth) {
+            repFaultSet.add(cfg.shallowFault);
+            status = worstSeverity(status, 'warn');
+          }
+          reps.push({
+            repNumber: reps.length + 1,
+            startSec: Math.round(repStartSec * 10) / 10,
+            bottomSec: Math.round(bottomSec * 10) / 10,
+            endSec: Math.round(frame.timeSec * 10) / 10,
+            bottomAngle: Math.round(bottomAngle),
+            secondaryPeak: Math.round(secondaryPeak),
+            status,
+            faults: Array.from(repFaultSet),
+          });
+          inRep = false;
+        }
       }
     }
   }

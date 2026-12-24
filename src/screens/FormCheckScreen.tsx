@@ -8,10 +8,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { File as ExpoFile } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CustomBlocksRenderer } from '../components/CustomBlocksRenderer';
 import { FormCheckPlayer } from '../components/FormCheckPlayer';
+import { NativePoseDonePayload } from '../components/FormCheckPlayer.types';
 import { MovementChart } from '../components/MovementChart';
 import { useAppConfig } from '../context/AppConfigContext';
 import { analyzeVideoWithMediaPipeWeb } from '../services/mediaPipeWeb';
@@ -33,13 +35,14 @@ interface FormCheckScreenProps {
 
 export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps) {
   const insets = useSafeAreaInsets();
-  const { theme, content } = useAppConfig();
+  const { theme, content, backendUrl } = useAppConfig();
   const isWeb = Platform.OS === 'web';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [exerciseId, setExerciseId] = useState<FormExerciseId>('squat');
   const [report, setReport] = useState<FormCheckReport | null>(null);
   const [videoUri, setVideoUri] = useState<string | null>(null);
+  const [nativeRemoteVideoUrl, setNativeRemoteVideoUrl] = useState<string | null>(null);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeProgress, setAnalyzeProgress] = useState(0);
@@ -78,6 +81,96 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
     }
   };
 
+  const uploadAndAnalyzeNativeVideo = async (asset: ImagePicker.ImagePickerAsset) => {
+    const base = backendUrl.replace(/\/+$/, '');
+    if (!base) {
+      notify('Chưa có máy chủ', 'Không tìm thấy địa chỉ máy chủ AI Form Check.');
+      return;
+    }
+
+    setVideoUri(asset.uri);
+    setNativeRemoteVideoUrl(null);
+    setReport(null);
+    setCurrentTimeSec(0);
+    setAnalyzing(true);
+    setAnalyzeProgress(0.05);
+
+    try {
+      const mimeType = asset.mimeType || 'video/mp4';
+      let uploadRes: Response;
+
+      try {
+        const fileObj = new ExpoFile(asset.uri);
+        const arrayBuf = await fileObj.arrayBuffer();
+        setAnalyzeProgress(0.12);
+        uploadRes = await fetch(`${base}/api/temp-video`, {
+          method: 'POST',
+          headers: { 'Content-Type': mimeType },
+          body: arrayBuf,
+        });
+      } catch {
+        const localResp = await fetch(asset.uri);
+        const blob = await localResp.blob();
+        setAnalyzeProgress(0.12);
+        uploadRes = await fetch(`${base}/api/temp-video`, {
+          method: 'POST',
+          headers: { 'Content-Type': mimeType },
+          body: blob,
+        });
+      }
+
+      if (!uploadRes.ok) {
+        const errData = await uploadRes.json().catch(() => ({}));
+        throw new Error(errData?.error || `Tải video lên thất bại (HTTP ${uploadRes.status}).`);
+      }
+
+      const json = await uploadRes.json();
+      if (!json?.ok || !json?.url) {
+        throw new Error(json?.error || 'Máy chủ không trả về đường dẫn video tạm.');
+      }
+
+      setNativeRemoteVideoUrl(`${base}${json.url}`);
+      setAnalyzeProgress(0.15);
+    } catch (err) {
+      setAnalyzing(false);
+      setAnalyzeProgress(0);
+      notify(
+        'Không thể tải video lên AI',
+        err instanceof Error
+          ? err.message
+          : 'Vui lòng kiểm tra kết nối mạng và chọn video MP4 ngắn hơn (5–25 giây).'
+      );
+    }
+  };
+
+  const handleNativePoseDone = (payload: NativePoseDonePayload) => {
+    try {
+      const detectedId = detectExerciseFromPose(payload.frames);
+      setExerciseId(detectedId);
+      const analyzed = analyzePoseSequence(
+        detectedId,
+        payload.frames,
+        payload.durationSec,
+        false
+      );
+      setReport(analyzed);
+    } catch (err) {
+      notify(
+        'Không thể chấm điểm video',
+        err instanceof Error ? err.message : 'Đã xảy ra lỗi khi phân tích khung xương.'
+      );
+    } finally {
+      setAnalyzing(false);
+      setAnalyzeProgress(1);
+    }
+  };
+
+  const handleNativePoseError = (message: string) => {
+    setAnalyzing(false);
+    setAnalyzeProgress(0);
+    notify('Chưa phân tích được video', message);
+  };
+
   const handleUploadVideo = async () => {
     if (isWeb) {
       fileInputRef.current?.click();
@@ -92,12 +185,10 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
 
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['videos'],
-      quality: 0.7,
+      quality: 0.5,
     });
     if (!res.canceled && res.assets[0]) {
-      setVideoUri(res.assets[0].uri);
-      setReport(null);
-      setCurrentTimeSec(0);
+      await uploadAndAnalyzeNativeVideo(res.assets[0]);
     }
   };
 
@@ -217,6 +308,11 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
           onTimeChange={setCurrentTimeSec}
           analyzing={analyzing}
           analyzeProgress={analyzeProgress}
+          nativeRemoteVideoUrl={nativeRemoteVideoUrl}
+          backendUrl={backendUrl}
+          onNativePoseProgress={setAnalyzeProgress}
+          onNativePoseDone={handleNativePoseDone}
+          onNativePoseError={handleNativePoseError}
         />
 
         {/* Legend pill bar */}

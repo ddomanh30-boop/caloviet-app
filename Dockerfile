@@ -5,6 +5,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
+COPY admin-server/package.json ./admin-server/
+RUN npm --prefix admin-server install --omit=dev
+
 COPY . .
 RUN npm run build:web
 

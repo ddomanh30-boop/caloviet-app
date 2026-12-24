@@ -1,4 +1,9 @@
-import { FormCheckReport, FormExerciseId } from '../types';
+import { FormCheckReport, FormExerciseId, PoseLandmark } from '../types';
+
+export interface NativePoseDonePayload {
+  frames: Array<{ timeSec: number; landmarks: PoseLandmark[] }>;
+  durationSec: number;
+}
 
 export interface FormCheckPlayerProps {
   exerciseId: FormExerciseId;
@@ -9,4 +14,9 @@ export interface FormCheckPlayerProps {
   onPickVideoFromNative?: () => void;
   analyzing?: boolean;
   analyzeProgress?: number;
+  nativeRemoteVideoUrl?: string | null;
+  backendUrl?: string;
+  onNativePoseProgress?: (pct: number) => void;
+  onNativePoseDone?: (payload: NativePoseDonePayload) => void;
+  onNativePoseError?: (message: string) => void;
 }

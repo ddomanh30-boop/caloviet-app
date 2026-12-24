@@ -158,7 +158,7 @@ export interface BackupPayload {
   favoriteFoodIds: string[];
 }
 
-export type FormExerciseId = 'squat' | 'pushup' | 'deadlift' | 'bicep_curl';
+export type FormExerciseId = 'squat' | 'pushup' | 'deadlift' | 'bicep_curl' | 'upper_body';
 
 export type FormSeverity = 'good' | 'warn' | 'bad';
 

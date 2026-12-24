@@ -1,8 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
+import { WebView, WebViewMessageEvent, WebViewProps } from 'react-native-webview';
+
+interface WebViewHandle {
+  injectJavaScript: (script: string) => void;
+}
+const SafeWebView = WebView as unknown as React.ComponentType<
+  WebViewProps & { ref?: React.Ref<WebViewHandle> }
+>;
+import { useAppConfig } from '../context/AppConfigContext';
 import { COLORS, SHADOW } from '../theme/colors';
 import { FramePoseSample } from '../types';
 import {
@@ -51,7 +60,17 @@ export function FormCheckPlayer({
   videoUri,
   currentTimeSec,
   onTimeChange,
+  analyzing = false,
+  analyzeProgress = 0,
+  nativeRemoteVideoUrl,
+  backendUrl,
+  onNativePoseProgress,
+  onNativePoseDone,
+  onNativePoseError,
 }: FormCheckPlayerProps) {
+  const { theme } = useAppConfig();
+  const webViewRef = useRef<WebViewHandle | null>(null);
+  const lastWebViewTimeRef = useRef<number>(-1);
   const [playing, setPlaying] = useState(false);
   const [slowMo, setSlowMo] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -61,6 +80,71 @@ export function FormCheckPlayer({
     () => (report ? findNearestFrame(report.frames, currentTimeSec) : null),
     [report, currentTimeSec]
   );
+
+  const useWebViewPose = Boolean(nativeRemoteVideoUrl && backendUrl);
+  const poseAnalyzerUri = useMemo(() => {
+    if (!nativeRemoteVideoUrl || !backendUrl) return null;
+    const base = backendUrl.replace(/\/+$/, '');
+    return `${base}/pose-analyzer?video=${encodeURIComponent(
+      nativeRemoteVideoUrl
+    )}&theme=${encodeURIComponent(theme.primary)}`;
+  }, [nativeRemoteVideoUrl, backendUrl, theme.primary]);
+
+  // Send analyzed report back into WebView so it draws colored skeleton & angle badges
+  useEffect(() => {
+    if (!useWebViewPose || !report || !webViewRef.current) return;
+    const compactFrames = report.frames.map((f) => ({
+      timeSec: f.timeSec,
+      status: f.status,
+      primaryAngle: f.primaryAngle,
+      side: f.side,
+      valid: f.valid,
+      landmarks: f.landmarks,
+    }));
+    const payload = JSON.stringify({
+      exerciseId: report.exerciseId,
+      frames: compactFrames,
+    });
+    const js = `if (window.__CALOVIET_SET_REPORT__) { window.__CALOVIET_SET_REPORT__(${payload}); } true;`;
+    webViewRef.current.injectJavaScript(js);
+  }, [useWebViewPose, report]);
+
+  // Sync external seeks (e.g. tapping a Rep card) into WebView player
+  useEffect(() => {
+    if (!useWebViewPose || !webViewRef.current) return;
+    if (Math.abs(currentTimeSec - lastWebViewTimeRef.current) < 0.25) return;
+    lastWebViewTimeRef.current = currentTimeSec;
+    const js = `if (window.__CALOVIET_SEEK__) { window.__CALOVIET_SEEK__(${Number(
+      currentTimeSec
+    ).toFixed(2)}); } true;`;
+    webViewRef.current.injectJavaScript(js);
+  }, [useWebViewPose, currentTimeSec]);
+
+  const handleWebViewMessage = (event: WebViewMessageEvent) => {
+    try {
+      const msg = JSON.parse(event.nativeEvent.data);
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'POSE_PROGRESS' && typeof msg.pct === 'number') {
+        onNativePoseProgress?.(msg.pct);
+      } else if (msg.type === 'POSE_DONE' && Array.isArray(msg.frames)) {
+        onNativePoseDone?.({
+          frames: msg.frames,
+          durationSec: Number(msg.durationSec) || 0,
+        });
+      } else if (msg.type === 'POSE_ERROR') {
+        onNativePoseError?.(
+          typeof msg.message === 'string'
+            ? msg.message
+            : 'Không thể chạy MediaPipe Pose trên video này.'
+        );
+      } else if (msg.type === 'POSE_TIME' && typeof msg.timeSec === 'number') {
+        lastWebViewTimeRef.current = msg.timeSec;
+        onTimeChange(msg.timeSec);
+      }
+    } catch {
+      // ignore malformed messages
+    }
+  };
 
   useEffect(() => {
     if (!playing || !report || videoUri) {
@@ -101,18 +185,52 @@ export function FormCheckPlayer({
   return (
     <View style={[styles.card, SHADOW.card]}>
       <View style={styles.stage}>
-        {videoUri ? (
+        {poseAnalyzerUri ? (
+          <View style={styles.webviewWrap}>
+            <SafeWebView
+              ref={webViewRef}
+              source={{ uri: poseAnalyzerUri }}
+              style={styles.webview}
+              javaScriptEnabled
+              domStorageEnabled
+              allowsInlineMediaPlayback
+              mediaPlaybackRequiresUserAction={false}
+              mixedContentMode="compatibility"
+              originWhitelist={['*']}
+              onMessage={handleWebViewMessage}
+              onError={() => {
+                onNativePoseError?.(
+                  'Không thể tải bộ phân tích MediaPipe Pose. Vui lòng kiểm tra kết nối mạng.'
+                );
+              }}
+            />
+          </View>
+        ) : videoUri ? (
           <View style={styles.videoWrap}>
             <NativeVideoPreview uri={videoUri} />
-            <View style={styles.nativeNotice}>
-              <Text style={styles.nativeNoticeText}>
-                Để chạy tracking khung xương MediaPipe Pose trực tiếp lên video tự tải, hãy mở CaloViệt trên trình duyệt (http://localhost:8081 hoặc trình duyệt điện thoại).
-              </Text>
-            </View>
+            {analyzing ? (
+              <View style={styles.uploadingOverlay}>
+                <ActivityIndicator size="large" color={theme.primary} />
+                <Text style={styles.uploadingTitle}>
+                  Đang tải video lên máy chủ AI Form Check...{' '}
+                  {Math.round(analyzeProgress * 100)}%
+                </Text>
+                <View style={styles.progressTrack}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${Math.max(8, Math.round(analyzeProgress * 100))}%`,
+                        backgroundColor: theme.primary,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            ) : null}
           </View>
         ) : currentFrame ? (
           <Svg width="100%" height={SVG_H} viewBox={`0 0 ${SVG_W} ${SVG_H}`}>
-            {/* Floor */}
             <Line
               x1={0}
               y1={exerciseId === 'pushup' ? SVG_H * 0.745 : SVG_H * 0.855}
@@ -122,7 +240,6 @@ export function FormCheckPlayer({
               strokeWidth={2}
             />
 
-            {/* Reference lines */}
             {exerciseId === 'squat' && knee && ankle && (
               <>
                 <Line
@@ -157,7 +274,6 @@ export function FormCheckPlayer({
               />
             )}
 
-            {/* Skeleton */}
             {SKELETON_CONNECTIONS.map(([aIdx, bIdx], idx) => {
               const a = lm[aIdx];
               const b = lm[bIdx];
@@ -178,7 +294,6 @@ export function FormCheckPlayer({
               );
             })}
 
-            {/* Joints */}
             {lm.map((pt, idx) => {
               if ((pt.visibility ?? 1) < 0.45 || (idx > 0 && idx < 11)) return null;
               return (
@@ -194,7 +309,6 @@ export function FormCheckPlayer({
               );
             })}
 
-            {/* Status & angle badge */}
             <SvgText x={12} y={22} fontSize={12} fontWeight="bold" fill={color}>
               ● {FORM_STATUS_LABELS[currentFrame.status]}
               {currentFrame.primaryAngle !== null ? ` · ${currentFrame.primaryAngle}°` : ''}
@@ -205,7 +319,7 @@ export function FormCheckPlayer({
             <Ionicons name="body-outline" size={40} color="#64748B" />
             <Text style={styles.placeholderTitle}>Chưa có video tập luyện</Text>
             <Text style={styles.placeholderSub}>
-              Tải video tập luyện từ thư viện để xem lại và kiểm tra kỹ thuật tập luyện.
+              Tải video tập luyện lên để MediaPipe Pose tự động nhận diện khung xương, đo góc khớp và hướng dẫn sửa lỗi kỹ thuật.
             </Text>
           </View>
         )}
@@ -264,22 +378,49 @@ const styles = StyleSheet.create({
     backgroundColor: '#0F172A',
     justifyContent: 'center',
   },
+  webviewWrap: {
+    width: '100%',
+    height: 360,
+    backgroundColor: '#0F172A',
+  },
+  webview: {
+    flex: 1,
+    backgroundColor: '#0F172A',
+  },
   videoWrap: {
     width: '100%',
+    position: 'relative',
   },
   video: {
     width: '100%',
-    height: 240,
+    height: 260,
   },
-  nativeNotice: {
-    backgroundColor: '#1E293B',
-    padding: 10,
+  uploadingOverlay: {
+    position: 'absolute',
+    inset: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.84)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    gap: 10,
   },
-  nativeNoticeText: {
-    fontSize: 11.5,
-    color: '#CBD5E1',
-    lineHeight: 16,
+  uploadingTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
     textAlign: 'center',
+  },
+  progressTrack: {
+    width: '100%',
+    maxWidth: 240,
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
   },
   placeholder: {
     alignItems: 'center',

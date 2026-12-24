@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { analyzeFoodPhotoFree, isFreeVisionReady, warmupFreeVision } from './freeFoodVision.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,7 +14,10 @@ const DEFAULT_PATH = path.join(__dirname, 'defaultConfig.json');
 const CONFIG_DIR = process.env.CONFIG_DIR ? path.resolve(process.env.CONFIG_DIR) : __dirname;
 const CONFIG_PATH = path.join(CONFIG_DIR, 'config.json');
 const INDEX_HTML_PATH = path.join(__dirname, 'public', 'index.html');
+const POSE_ANALYZER_HTML_PATH = path.join(__dirname, 'public', 'pose-analyzer.html');
 const APP_DIST_DIR = path.join(__dirname, 'app-dist');
+const TEMP_VIDEO_DIR = path.join(os.tmpdir(), 'caloviet-temp-videos');
+const TEMP_VIDEO_TTL_MS = 15 * 60 * 1000;
 const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || '').trim();
 
 const MIME_TYPES = {
@@ -34,6 +39,9 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
   '.wasm': 'application/wasm',
   '.map': 'application/json; charset=utf-8',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm',
 };
 
 const GEMINI_INTERACTIONS_URL =
@@ -246,6 +254,10 @@ function sendJson(res, status, data) {
 }
 
 function readRequestBody(req, maxBytes = 2 * 1024 * 1024) {
+  return readRequestBuffer(req, maxBytes).then((buf) => buf.toString('utf8'));
+}
+
+function readRequestBuffer(req, maxBytes = 2 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -258,10 +270,28 @@ function readRequestBody(req, maxBytes = 2 * 1024 * 1024) {
       }
       chunks.push(chunk);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
 }
+
+function cleanupTempVideos() {
+  try {
+    if (!fs.existsSync(TEMP_VIDEO_DIR)) return;
+    const now = Date.now();
+    for (const file of fs.readdirSync(TEMP_VIDEO_DIR)) {
+      const fullPath = path.join(TEMP_VIDEO_DIR, file);
+      const stat = fs.statSync(fullPath);
+      if (now - stat.mtimeMs > TEMP_VIDEO_TTL_MS) {
+        fs.unlinkSync(fullPath);
+      }
+    }
+  } catch {
+    // ignore cleanup errors
+  }
+}
+
+setInterval(cleanupTempVideos, 5 * 60 * 1000).unref();
 
 function normalizeText(input) {
   return String(input || '')
@@ -510,6 +540,8 @@ const server = http.createServer(async (req, res) => {
         updatedAt: cfg.updatedAt,
         appName: cfg.content?.appName,
         hasServerKey: cfg.ai?.hasServerKey,
+        freeVisionEnabled: true,
+        freeVisionReady: isFreeVisionReady(),
         webBundleReady: fs.existsSync(path.join(APP_DIST_DIR, 'index.html')),
         adminProtected: Boolean(ADMIN_PASSWORD),
       });
@@ -670,6 +702,109 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (urlPath === '/api/temp-video' && method === 'POST') {
+      cleanupTempVideos();
+      fs.mkdirSync(TEMP_VIDEO_DIR, { recursive: true });
+      const contentType = String(req.headers['content-type'] || '').toLowerCase();
+      let videoBuffer = null;
+      let ext = '.mp4';
+
+      if (contentType.includes('application/json')) {
+        const rawJson = await readRequestBody(req, 80 * 1024 * 1024);
+        const body = JSON.parse(rawJson || '{}');
+        if (!body.base64) {
+          sendJson(res, 400, { ok: false, error: 'Thiếu dữ liệu video.' });
+          return;
+        }
+        const m = String(body.mimeType || '').toLowerCase();
+        if (m.includes('webm')) ext = '.webm';
+        else if (m.includes('quicktime') || m.includes('mov')) ext = '.mov';
+        const cleanB64 = String(body.base64).replace(/^data:video\/[^;]+;base64,/i, '');
+        videoBuffer = Buffer.from(cleanB64, 'base64');
+      } else {
+        if (contentType.includes('webm')) ext = '.webm';
+        else if (contentType.includes('quicktime') || contentType.includes('mov')) ext = '.mov';
+        videoBuffer = await readRequestBuffer(req, 60 * 1024 * 1024);
+      }
+
+      if (!videoBuffer || videoBuffer.length < 16) {
+        sendJson(res, 400, { ok: false, error: 'File video rỗng hoặc không hợp lệ.' });
+        return;
+      }
+
+      const id = crypto.randomUUID();
+      const filename = `${id}${ext}`;
+      fs.writeFileSync(path.join(TEMP_VIDEO_DIR, filename), videoBuffer);
+      console.log(`[Temp Video] Uploaded ${filename} (${Math.round(videoBuffer.length / 1024)} KB)`);
+      sendJson(res, 200, { ok: true, id, url: `/temp-video/${filename}` });
+      return;
+    }
+
+    if (urlPath.startsWith('/temp-video/') && isGetOrHead) {
+      const fname = path.basename(decodeURIComponent(urlPath));
+      const fpath = path.join(TEMP_VIDEO_DIR, fname);
+      if (!fpath.startsWith(TEMP_VIDEO_DIR) || !fs.existsSync(fpath) || !fs.statSync(fpath).isFile()) {
+        sendJson(res, 404, { error: 'Video tạm không tồn tại hoặc đã hết hạn (15 phút).' });
+        return;
+      }
+      const stat = fs.statSync(fpath);
+      const totalSize = stat.size;
+      const ext = path.extname(fpath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'video/mp4';
+      const range = req.headers.range;
+
+      const baseHeaders = {
+        'Content-Type': contentType,
+        'Accept-Ranges': 'bytes',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      };
+
+      if (range && method === 'GET') {
+        const match = String(range).match(/bytes=(\d*)-(\d*)/);
+        const start = match && match[1] ? Number(match[1]) : 0;
+        const end = match && match[2] ? Math.min(totalSize - 1, Number(match[2])) : totalSize - 1;
+        if (start >= totalSize || end < start || Number.isNaN(start) || Number.isNaN(end)) {
+          res.writeHead(416, { 'Content-Range': `bytes */${totalSize}` });
+          res.end();
+          return;
+        }
+        res.writeHead(206, {
+          ...baseHeaders,
+          'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+          'Content-Length': String(end - start + 1),
+        });
+        fs.createReadStream(fpath, { start, end }).pipe(res);
+        return;
+      }
+
+      res.writeHead(200, {
+        ...baseHeaders,
+        'Content-Length': String(totalSize),
+      });
+      if (method === 'HEAD') {
+        res.end();
+      } else {
+        fs.createReadStream(fpath).pipe(res);
+      }
+      return;
+    }
+
+    if ((urlPath === '/pose-analyzer' || urlPath === '/pose-analyzer/') && isGetOrHead) {
+      if (!fs.existsSync(POSE_ANALYZER_HTML_PATH)) {
+        sendJson(res, 404, { error: 'Thiếu trang pose-analyzer.html.' });
+        return;
+      }
+      const html = fs.readFileSync(POSE_ANALYZER_HTML_PATH, 'utf8');
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      });
+      res.end(method === 'HEAD' ? undefined : html);
+      return;
+    }
+
     if (urlPath === '/api/ai/analyze-photo' && method === 'POST') {
       const raw = await readRequestBody(req, 15 * 1024 * 1024);
       const { base64Image, mimeType } = JSON.parse(raw || '{}');
@@ -698,16 +833,39 @@ const server = http.createServer(async (req, res) => {
           },
         ],
       });
-      if (!resAi.ok) {
-        sendJson(res, 200, resAi);
+      if (resAi.ok) {
+        sendJson(res, 200, {
+          ok: true,
+          provider: resAi.provider,
+          data: JSON.parse(stripJsonFences(resAi.text)),
+        });
         return;
       }
-      sendJson(res, 200, {
-        ok: true,
-        provider: resAi.provider,
-        data: JSON.parse(stripJsonFences(resAi.text)),
-      });
-      return;
+
+      // Priority 3: 0-key Free Shared Vision AI (Food-101 ONNX) for ALL users online
+      try {
+        const data = await analyzeFoodPhotoFree(base64Image, safeMime);
+        sendJson(res, 200, {
+          ok: true,
+          provider: 'CaloViệt Free Vision AI (Food-101)',
+          data,
+        });
+        return;
+      } catch (freeErr) {
+        console.warn(
+          '[Free Vision AI] Fallback error:',
+          freeErr instanceof Error ? freeErr.message : String(freeErr)
+        );
+        sendJson(res, 200, {
+          ok: false,
+          code: 'FREE_VISION_ERROR',
+          error:
+            freeErr instanceof Error
+              ? freeErr.message
+              : 'Không thể nhận diện ảnh lúc này. Vui lòng thử lại.',
+        });
+        return;
+      }
     }
 
     if (urlPath === '/api/ai/analyze-text' && method === 'POST') {
@@ -876,6 +1034,8 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`   → User App:  http://localhost:${PORT}/ ${hasWeb ? '(Expo Web Bundle)' : '(chưa build web — chạy npm run build:web)'}`);
   console.log(`   → Admin CMS: http://localhost:${PORT}/admin ${ADMIN_PASSWORD ? '(đã bảo vệ mật khẩu)' : '(chưa đặt ADMIN_PASSWORD)'}`);
   console.log(`   → API:       http://localhost:${PORT}/api/config`);
-  console.log(`   → Shared AI: ${cfg.ai?.hasServerKey ? 'Đã bật Cloud Key dùng chung' : 'AI miễn phí tích hợp (chưa dán key CMS)'}`);
+  console.log(`   → Shared AI: ${cfg.ai?.hasServerKey ? 'Đã bật Cloud Key dùng chung + Free Food-101 fallback' : 'Free Food-101 Vision AI tích hợp (0 cần key)'}`);
+  console.log(`   → Pose Web:  http://localhost:${PORT}/pose-analyzer`);
   console.log(`   → File:      ${CONFIG_PATH}\n`);
+  warmupFreeVision().catch(() => {});
 });
