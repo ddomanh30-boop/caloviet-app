@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-24T10:08:59.208Z",
+  "updatedAt": "2026-12-24T16:16:37.172Z",
   "presetId": "emerald-fresh",
   "theme": {
     "primary": "#10B981",
@@ -71,6 +71,28 @@
       "profileResetPlan": "Thiết lập lại toàn bộ kế hoạch",
       "onboardingNext": "Tiếp tục",
       "onboardingStart": "Bắt đầu hành trình"
+    },
+    "icons": {
+      "tabIcons": {
+        "home": "home-outline",
+        "progress": "stats-chart-outline",
+        "scan": "scan-outline",
+        "formCheck": "body-outline",
+        "profile": "person-outline"
+      },
+      "quickPhotoIcon": "camera",
+      "quickBarcodeIcon": "barcode-outline",
+      "quickVoiceIcon": "mic"
+    },
+    "sectionTexts": {
+      "exerciseTitle": "Vận động hôm nay",
+      "waterTitle": "Nước uống hôm nay",
+      "scanHeaderTitle": "Scan & Nhập bữa ăn",
+      "profilePlanTitle": "Kế hoạch giảm cân hiện tại",
+      "profileRemindersTitle": "Nhắc nhở hằng ngày",
+      "profileTransparencyTitle": "Minh bạch về độ chính xác calo",
+      "formCheckAdvice": "Đặt máy ngang hông, quay góc nghiêng 90° (bên trái hoặc phải), thấy rõ từ vai tới cổ chân.",
+      "formCheckRefLine": "Đường ngang song song mặt sàn qua gối & đường thẳng đứng qua cổ chân."
     }
   },
   "ux": {
@@ -176,7 +198,76 @@
     "geminiModel": "gemini-4-hydrogen",
     "openrouterApiKey": ""
   },
+  "customBlocks": [],
   "managedFoods": [
+    {
+      "id": "scan-1798128997417-93061",
+      "name": "Bánh quy socola chip",
+      "aliases": [
+        "banh quy socola chip"
+      ],
+      "category": "custom",
+      "unitLabel": "Nướng",
+      "defaultGrams": 80,
+      "calories": 400,
+      "protein": 5,
+      "carbs": 52,
+      "fat": 20,
+      "oilSensitive": true,
+      "emoji": "🍰",
+      "description": "Tự động thêm từ AI Scan."
+    },
+    {
+      "id": "scan-1798128997417-42480",
+      "name": "Kem đường trang trí và kẹo rắc",
+      "aliases": [
+        "kem duong trang tri va keo rac"
+      ],
+      "category": "custom",
+      "unitLabel": "Trộn",
+      "defaultGrams": 25,
+      "calories": 100,
+      "protein": 0,
+      "carbs": 24,
+      "fat": 1,
+      "oilSensitive": true,
+      "emoji": "🍨",
+      "description": "Tự động thêm từ AI Scan."
+    },
+    {
+      "id": "scan-1798128942958-81846",
+      "name": "Bánh quy chocolate chip",
+      "aliases": [
+        "banh quy chocolate chip"
+      ],
+      "category": "custom",
+      "unitLabel": "Nướng",
+      "defaultGrams": 240,
+      "calories": 1152,
+      "protein": 12,
+      "carbs": 144,
+      "fat": 60,
+      "oilSensitive": true,
+      "emoji": "🍰",
+      "description": "Tự động thêm từ AI Scan."
+    },
+    {
+      "id": "scan-1798128942959-9988",
+      "name": "Nhân kem tươi và kẹo trang trí",
+      "aliases": [
+        "nhan kem tuoi va keo trang tri"
+      ],
+      "category": "custom",
+      "unitLabel": "Trộn",
+      "defaultGrams": 80,
+      "calories": 280,
+      "protein": 2,
+      "carbs": 32,
+      "fat": 16,
+      "oilSensitive": true,
+      "emoji": "🍨",
+      "description": "Tự động thêm từ AI Scan."
+    },
     {
       "id": "scan-1798106939327-18619",
       "name": "Cơm tấm trắng",
