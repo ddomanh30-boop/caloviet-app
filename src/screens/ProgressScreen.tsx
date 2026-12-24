@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AchievementsStrip } from '../components/AchievementsStrip';
+import { CustomBlocksRenderer } from '../components/CustomBlocksRenderer';
 import { MuscleFocusCard } from '../components/MuscleFocusCard';
 import { OverallProgressChart } from '../components/OverallProgressChart';
 import { WeightChart } from '../components/WeightChart';
@@ -593,7 +594,11 @@ export function ProgressScreen({
         </View>
       </View>
 
+      <CustomBlocksRenderer screen="progress" position="top" />
+
       {ux.progressSections.filter((s) => s.enabled).map((s) => renderSection(s.id))}
+
+      <CustomBlocksRenderer screen="progress" position="bottom" />
     </ScrollView>
   );
 }

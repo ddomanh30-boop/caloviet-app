@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CustomBlocksRenderer } from '../components/CustomBlocksRenderer';
 import { useAppConfig } from '../context/AppConfigContext';
 import { COLORS, SHADOW } from '../theme/colors';
 import { ActivityLevel, Gender, UserProfile, WeightLossPace } from '../types';
@@ -129,6 +130,7 @@ export function OnboardingScreen({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        <CustomBlocksRenderer screen="onboarding" position="top" />
         {step === 1 && (
           <View>
             <View style={[styles.brandBadge, { backgroundColor: theme.primarySoft }]}>
@@ -495,6 +497,7 @@ export function OnboardingScreen({
             </View>
           </View>
         )}
+        <CustomBlocksRenderer screen="onboarding" position="bottom" />
       </ScrollView>
 
       {/* Bottom CTA */}

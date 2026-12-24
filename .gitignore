@@ -1,6 +1,7 @@
 node_modules/
 .expo/
 admin-server/app-dist/
+admin-server/uploads/
 dist/
 web-build/
 .DS_Store

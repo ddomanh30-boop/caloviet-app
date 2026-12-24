@@ -79,6 +79,30 @@ export const DEFAULT_REMOTE_CONFIG: RemoteAppConfig = {
       onboardingNext: 'Tiếp tục',
       onboardingStart: 'Bắt đầu hành trình',
     },
+    icons: {
+      tabIcons: {
+        home: 'home-outline',
+        progress: 'stats-chart-outline',
+        scan: 'scan-outline',
+        formCheck: 'body-outline',
+        profile: 'person-outline',
+      },
+      quickPhotoIcon: 'camera',
+      quickBarcodeIcon: 'barcode-outline',
+      quickVoiceIcon: 'mic',
+    },
+    sectionTexts: {
+      exerciseTitle: 'Vận động hôm nay',
+      waterTitle: 'Nước uống hôm nay',
+      scanHeaderTitle: 'Scan & Nhập bữa ăn',
+      profilePlanTitle: 'Kế hoạch giảm cân hiện tại',
+      profileRemindersTitle: 'Nhắc nhở hằng ngày',
+      profileTransparencyTitle: 'Minh bạch về độ chính xác calo',
+      formCheckAdvice:
+        'Đặt máy ngang hông, quay góc nghiêng 90° (bên trái hoặc phải), thấy rõ từ vai tới cổ chân.',
+      formCheckRefLine:
+        'Đường ngang song song mặt sàn qua gối & đường thẳng đứng qua cổ chân.',
+    },
   },
   ux: {
     homeSections: [
@@ -88,7 +112,7 @@ export const DEFAULT_REMOTE_CONFIG: RemoteAppConfig = {
       { id: 'quickActions', enabled: true, label: '3 nút thao tác nhanh' },
       { id: 'suggestions', enabled: true, label: 'Gợi ý bữa tiếp theo' },
       { id: 'water', enabled: true, label: 'Theo dõi nước uống' },
-      { id: 'exercise', enabled: true, label: 'Vận động & AI Form Check' },
+      { id: 'exercise', enabled: true, label: 'Vận động hôm nay' },
       { id: 'favorites', enabled: true, label: 'Bữa ăn quen thuộc' },
       { id: 'journal', enabled: true, label: 'Nhật ký ăn uống' },
       { id: 'quote', enabled: true, label: 'Câu trích dẫn động lực' },
@@ -111,6 +135,7 @@ export const DEFAULT_REMOTE_CONFIG: RemoteAppConfig = {
     geminiModel: 'gemini-4-hydrogen',
     openrouterApiKey: '',
   },
+  customBlocks: [],
   managedFoods: [],
   achievements: [
     {

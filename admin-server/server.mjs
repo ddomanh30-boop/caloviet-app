@@ -132,6 +132,18 @@ function mergeWithDefaults(current) {
         ...def.content.buttons,
         ...(current.content?.buttons || {}),
       },
+      icons: {
+        ...def.content.icons,
+        ...(current.content?.icons || {}),
+        tabIcons: {
+          ...def.content.icons.tabIcons,
+          ...(current.content?.icons?.tabIcons || {}),
+        },
+      },
+      sectionTexts: {
+        ...def.content.sectionTexts,
+        ...(current.content?.sectionTexts || {}),
+      },
     },
     ux: {
       ...def.ux,
@@ -157,6 +169,7 @@ function mergeWithDefaults(current) {
           (process.env.OPENROUTER_API_KEY || openrouterKey || '').trim()
       ),
     },
+    customBlocks: Array.isArray(current.customBlocks) ? current.customBlocks : [],
     managedFoods: Array.isArray(current.managedFoods) ? current.managedFoods : [],
     achievements:
       Array.isArray(current.achievements) && current.achievements.length > 0
@@ -518,6 +531,60 @@ const server = http.createServer(async (req, res) => {
         background_color: cfg.theme?.background || '#F6F5F0',
         icons: [],
       });
+      return;
+    }
+
+    if (urlPath === '/privacy' && isGetOrHead) {
+      const cfg = readConfig();
+      const appName = String(cfg.content?.appName || 'CaloViệt').replace(/[<>"']/g, '');
+      const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Chính sách quyền riêng tư — ${appName}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:760px;margin:0 auto;padding:28px 20px;line-height:1.65;color:#0F172A;background:#F8FAFC}h1{color:#059669}h2{margin-top:26px;font-size:18px}section{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:18px 20px;margin-top:16px}</style></head><body><h1>Chính sách quyền riêng tư — ${appName}</h1><p>Cập nhật: 24/12/2026</p><section><h2>1. Dữ liệu chúng tôi xử lý (Tiếng Việt)</h2><ul><li><strong>Hồ sơ dinh dưỡng &amp; nhật ký bữa ăn:</strong> Lưu trực tiếp trên thiết bị của bạn (AsyncStorage).</li><li><strong>Camera, Thư viện ảnh &amp; Micro:</strong> Chỉ dùng khi bạn chủ động chụp ảnh, chọn video Form Check hoặc nói tên món ăn để phân tích.</li><li><strong>Google Health Connect (Android):</strong> Khi bạn cho phép, ${appName} đọc <em>số bước chân, calo vận động, cân nặng, buổi tập</em> để hiển thị tiến độ và tính Adaptive TDEE; đồng thời ghi ngược <em>bữa ăn (dinh dưỡng), nước uống, cân nặng và buổi tập</em> về Health Connect. Chúng tôi <strong>không bán, không quảng cáo</strong> và <strong>không chuyển dữ liệu sức khỏe cho bên thứ ba</strong>.</li></ul></section><section><h2>2. Health Connect Data Policy (English)</h2><p>${appName} uses Google Health Connect strictly for user-facing fitness and nutrition tracking features (reading steps, active calories burned, exercise sessions, and weight; writing nutrition, hydration, weight, and exercise logs). The use of information received from Health Connect adheres to the Health Connect Permissions policy, including the Limited Use requirements.</p></section><section><h2>3. Liên hệ &amp; Xóa dữ liệu</h2><p>Bạn có thể thu hồi quyền Health Connect bất kỳ lúc nào trong cài đặt điện thoại Android hoặc xóa toàn bộ dữ liệu ứng dụng trong phần Cài đặt thiết bị. Mọi thắc mắc vui lòng liên hệ quản trị viên ứng dụng ${appName}.</p></section></body></html>`;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+      res.end(method === 'HEAD' ? undefined : html);
+      return;
+    }
+
+    if (urlPath === '/api/upload' && method === 'POST') {
+      if (!requireAdminAuth(req, res)) return;
+      const raw = await readRequestBody(req, 8 * 1024 * 1024);
+      const { filename, dataUrl } = JSON.parse(raw || '{}');
+      const match = String(dataUrl || '').match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/i);
+      if (!match) {
+        sendJson(res, 400, { ok: false, error: 'Định dạng ảnh chưa hỗ trợ (PNG, JPG, WebP, GIF).' });
+        return;
+      }
+      const extMap = { png: '.png', jpeg: '.jpg', jpg: '.jpg', webp: '.webp', gif: '.gif' };
+      const ext = extMap[match[1].toLowerCase()] || '.png';
+      const safeStem = String(filename || 'img')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 32) || 'img';
+      const outName = `${Date.now()}-${safeStem}${ext}`;
+      const uploadDir = path.join(CONFIG_DIR, 'uploads');
+      fs.mkdirSync(uploadDir, { recursive: true });
+      fs.writeFileSync(path.join(uploadDir, outName), Buffer.from(match[2], 'base64'));
+      sendJson(res, 200, { ok: true, url: `/uploads/${outName}` });
+      return;
+    }
+
+    if (urlPath.startsWith('/uploads/') && isGetOrHead) {
+      const uploadDir = path.join(CONFIG_DIR, 'uploads');
+      const fname = path.basename(decodeURIComponent(urlPath));
+      const fpath = path.join(uploadDir, fname);
+      if (!fpath.startsWith(uploadDir) || !fs.existsSync(fpath) || !fs.statSync(fpath).isFile()) {
+        sendJson(res, 404, { error: 'Không tìm thấy ảnh.' });
+        return;
+      }
+      const ext = path.extname(fpath).toLowerCase();
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      });
+      if (method === 'HEAD') {
+        res.end();
+      } else {
+        fs.createReadStream(fpath).pipe(res);
+      }
       return;
     }
 

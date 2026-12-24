@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-24T06:39:49.662Z",
+  "updatedAt": "2026-12-24T10:08:59.208Z",
   "presetId": "emerald-fresh",
   "theme": {
     "primary": "#10B981",
@@ -176,7 +176,76 @@
     "geminiModel": "gemini-4-hydrogen",
     "openrouterApiKey": ""
   },
-  "managedFoods": [],
+  "managedFoods": [
+    {
+      "id": "scan-1798106939327-18619",
+      "name": "Cơm tấm trắng",
+      "aliases": [
+        "com tam trang"
+      ],
+      "category": "custom",
+      "unitLabel": "Hấp",
+      "defaultGrams": 210,
+      "calories": 273,
+      "protein": 5.5,
+      "carbs": 60,
+      "fat": 0.7,
+      "oilSensitive": false,
+      "emoji": "🍚",
+      "description": "Tự động thêm từ AI Scan."
+    },
+    {
+      "id": "scan-1798106939327-86627",
+      "name": "Sườn cốt lết nướng mật ong",
+      "aliases": [
+        "suon cot let nuong mat ong"
+      ],
+      "category": "custom",
+      "unitLabel": "Nướng ướp dầu mật ong",
+      "defaultGrams": 110,
+      "calories": 255,
+      "protein": 22,
+      "carbs": 7,
+      "fat": 15.5,
+      "oilSensitive": true,
+      "emoji": "🍽️",
+      "description": "Tự động thêm từ AI Scan."
+    },
+    {
+      "id": "scan-1798106939328-67741",
+      "name": "Bì heo & chả trứng hấp",
+      "aliases": [
+        "bi heo & cha trung hap"
+      ],
+      "category": "custom",
+      "unitLabel": "Hấp / trộn",
+      "defaultGrams": 85,
+      "calories": 175,
+      "protein": 10.5,
+      "carbs": 9,
+      "fat": 10.8,
+      "oilSensitive": true,
+      "emoji": "🥚",
+      "description": "Tự động thêm từ AI Scan."
+    },
+    {
+      "id": "scan-1798106939328-85497",
+      "name": "Mỡ hành & nước mắm pha",
+      "aliases": [
+        "mo hanh & nuoc mam pha"
+      ],
+      "category": "custom",
+      "unitLabel": "Sốt rưới",
+      "defaultGrams": 25,
+      "calories": 72,
+      "protein": 0.5,
+      "carbs": 5,
+      "fat": 5.6,
+      "oilSensitive": true,
+      "emoji": "🥤",
+      "description": "Tự động thêm từ AI Scan."
+    }
+  ],
   "achievements": [
     {
       "id": "ach-streak",

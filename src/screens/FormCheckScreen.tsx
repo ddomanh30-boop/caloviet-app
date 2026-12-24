@@ -10,6 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CustomBlocksRenderer } from '../components/CustomBlocksRenderer';
 import { FormCheckPlayer } from '../components/FormCheckPlayer';
 import { MovementChart } from '../components/MovementChart';
 import { useAppConfig } from '../context/AppConfigContext';
@@ -170,6 +171,7 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
         showsVerticalScrollIndicator={false}
       >
         {/* Camera angle & reference guide */}
+        <CustomBlocksRenderer screen="formCheck" position="top" />
         <View
           style={[
             styles.guideBanner,
@@ -182,9 +184,11 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
         >
           <Ionicons name="videocam-outline" size={17} color={theme.primaryDark} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.guideText, { color: theme.text }]}>{meta.cameraAngleTip}</Text>
+            <Text style={[styles.guideText, { color: theme.text }]}>
+              {content.sectionTexts.formCheckAdvice || meta.cameraAngleTip}
+            </Text>
             <Text style={[styles.guideSub, { color: theme.textSecondary }]}>
-              Đường tham chiếu: {meta.referenceLineDesc}
+              Đường tham chiếu: {content.sectionTexts.formCheckRefLine || meta.referenceLineDesc}
             </Text>
           </View>
         </View>
@@ -409,6 +413,7 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
             </TouchableOpacity>
           </View>
         )}
+        <CustomBlocksRenderer screen="formCheck" position="bottom" />
       </ScrollView>
     </View>
   );

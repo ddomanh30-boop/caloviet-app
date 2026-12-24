@@ -19,6 +19,7 @@ import {
 import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { BarcodePanel } from '../components/BarcodePanel';
+import { CustomBlocksRenderer } from '../components/CustomBlocksRenderer';
 import { useAppConfig } from '../context/AppConfigContext';
 import { DEMO_SCAN_PRESETS } from '../data/demoScans';
 import {
@@ -294,7 +295,9 @@ export function ScanScreen({
     >
       {/* Header & AI status pill */}
       <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: theme.text }]}>Scan &amp; Nhập bữa ăn</Text>
+        <Text style={[styles.title, { color: theme.text }]}>
+          {content.sectionTexts.scanHeaderTitle}
+        </Text>
         <View
           style={[
             styles.statusPill,
@@ -323,6 +326,7 @@ export function ScanScreen({
       </View>
 
       {/* Quick shortcut to Food Library (moved from bottom bar) */}
+      <CustomBlocksRenderer screen="scan" position="top" />
       <TouchableOpacity
         style={[
           styles.libraryShortcut,
@@ -584,6 +588,7 @@ export function ScanScreen({
           </View>
         </View>
       )}
+      <CustomBlocksRenderer screen="scan" position="bottom" />
     </ScrollView>
   );
 }

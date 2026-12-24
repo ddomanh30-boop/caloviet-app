@@ -23,6 +23,16 @@ import { ProgressScreen } from './src/screens/ProgressScreen';
 import { ScanScreen } from './src/screens/ScanScreen';
 import { applyReminderSchedule, configureNotifications } from './src/services/notifications';
 import {
+  DEFAULT_HEALTH_PREFS,
+  HealthSyncPrefs,
+  connectAndSyncHealthConnect,
+  loadHealthSyncPrefs,
+  writeExerciseToHealth,
+  writeMealToHealth,
+  writeWaterToHealth,
+  writeWeightToHealth,
+} from './src/services/healthSyncService';
+import {
   DEFAULT_REMINDERS,
   DEFAULT_SETTINGS,
   loadCustomFoods,
@@ -100,6 +110,7 @@ function CaloVietMain() {
   const [exercises, setExercises] = useState<ExerciseEntry[]>([]);
   const [customFoods, setCustomFoods] = useState<VietnameseFoodItem[]>([]);
   const [reminders, setReminders] = useState<ReminderSettings>(DEFAULT_REMINDERS);
+  const [healthPrefs, setHealthPrefs] = useState<HealthSyncPrefs>(DEFAULT_HEALTH_PREFS);
 
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [scanMode, setScanMode] = useState<ScanMode>('photo');
@@ -158,6 +169,7 @@ function CaloVietMain() {
       setCustomFoods(loadedCustomFoods);
       setReminders(loadedReminders);
       setHydrated(true);
+      loadHealthSyncPrefs().then(setHealthPrefs).catch(() => {});
     })();
   }, []);
 
@@ -250,6 +262,7 @@ function CaloVietMain() {
       persistMeals([entry, ...meals]);
       setSelectedDateKey(entry.dateKey);
       setActiveTab('home');
+      writeMealToHealth(entry, healthPrefs.connected).catch(() => {});
     }
     hapticSuccess();
     setModalVisible(false);
@@ -333,6 +346,7 @@ function CaloVietMain() {
         );
     setWeights(nextWeights);
     saveWeights(nextWeights).catch(() => {});
+    writeWeightToHealth(weightKg, healthPrefs.connected).catch(() => {});
 
     // Cập nhật cân nặng hiện tại & ước tính tuần (không tự đổi target)
     if (profile) {
@@ -350,6 +364,7 @@ function CaloVietMain() {
       setProfile(nextProfile);
       saveProfile(nextProfile).catch(() => {});
     }
+    writeWeightToHealth(weightKg, healthPrefs.connected).catch(() => {});
     hapticSuccess();
   };
 
@@ -365,6 +380,7 @@ function CaloVietMain() {
     const nextWater: WaterLog = { ...water, [selectedDateKey]: nextVal };
     setWater(nextWater);
     saveWater(nextWater).catch(() => {});
+    writeWaterToHealth(deltaMl, healthPrefs.connected).catch(() => {});
     hapticLight();
   };
 
@@ -372,6 +388,7 @@ function CaloVietMain() {
     const next = [entry, ...exercises];
     setExercises(next);
     saveExercises(next).catch(() => {});
+    writeExerciseToHealth(entry, healthPrefs.connected).catch(() => {});
     hapticSuccess();
   };
 
@@ -379,6 +396,33 @@ function CaloVietMain() {
     const next = exercises.filter((e) => e.id !== id);
     setExercises(next);
     saveExercises(next).catch(() => {});
+  };
+
+  const handleSyncHealth = async () => {
+    const res = await connectAndSyncHealthConnect(healthPrefs);
+    setHealthPrefs(res.prefs);
+    if (res.ok) {
+      const todayKey = getTodayDateKey();
+      if (res.latestWeightKg) {
+        handleLogWeight(todayKey, res.latestWeightKg);
+      }
+      if (res.todayActiveCalories >= 20) {
+        const syncId = `hc-${todayKey}`;
+        const syncEx: ExerciseEntry = {
+          id: syncId,
+          dateKey: todayKey,
+          activityId: 'walking',
+          name: `Health Connect (${res.todaySteps.toLocaleString('vi-VN')} bước)`,
+          minutes: Math.max(10, Math.round(res.todaySteps / 100)),
+          caloriesBurned: res.todayActiveCalories,
+        };
+        const withoutOld = exercises.filter((e) => e.id !== syncId);
+        const nextEx = [syncEx, ...withoutOld];
+        setExercises(nextEx);
+        saveExercises(nextEx).catch(() => {});
+      }
+    }
+    notify(res.ok ? 'Đồng bộ thành công' : 'Chưa thể đồng bộ', res.message);
   };
 
   const handleApplyAdaptiveTarget = (newTarget: number) => {
@@ -509,6 +553,9 @@ function CaloVietMain() {
           <ProfileScreen
             profile={profile}
             reminders={reminders}
+            healthPrefs={healthPrefs}
+            onSyncHealth={handleSyncHealth}
+            onNavigateTab={setActiveTab}
             onUpdateProfile={handleSaveProfile}
             onLogWeight={handleLogWeight}
             onUpdateReminders={handleUpdateReminders}
@@ -545,7 +592,7 @@ function CaloVietMain() {
                 ]}
               >
                 <Ionicons
-                  name={active ? tab.activeIcon : tab.icon}
+                  name={(content.icons?.tabIcons?.[tab.key] || (active ? tab.activeIcon : tab.icon)) as keyof typeof Ionicons.glyphMap}
                   size={21}
                   color={active ? theme.primaryDark : theme.textMuted}
                 />

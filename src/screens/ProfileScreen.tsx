@@ -10,9 +10,11 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CustomBlocksRenderer } from '../components/CustomBlocksRenderer';
 import { useAppConfig } from '../context/AppConfigContext';
+import { HealthSyncPrefs, getHealthSyncAvailability } from '../services/healthSyncService';
 import { SHADOW } from '../theme/colors';
-import { ReminderSettings, UserProfile } from '../types';
+import { ReminderSettings, TabKey, UserProfile } from '../types';
 import { notify } from '../utils/dialog';
 import {
   ACTIVITY_LABELS,
@@ -24,6 +26,9 @@ import {
 interface ProfileScreenProps {
   profile: UserProfile;
   reminders: ReminderSettings;
+  healthPrefs: HealthSyncPrefs;
+  onSyncHealth: () => Promise<void>;
+  onNavigateTab?: (tab: TabKey) => void;
   onUpdateProfile: (next: UserProfile) => void;
   onLogWeight: (dateKey: string, weightKg: number) => void;
   onUpdateReminders: (next: ReminderSettings) => Promise<boolean>;
@@ -33,6 +38,9 @@ interface ProfileScreenProps {
 export function ProfileScreen({
   profile,
   reminders,
+  healthPrefs,
+  onSyncHealth,
+  onNavigateTab,
   onUpdateProfile,
   onLogWeight,
   onUpdateReminders,
@@ -41,6 +49,8 @@ export function ProfileScreen({
   const { theme, content } = useAppConfig();
   const [newWeightText, setNewWeightText] = useState(String(profile.currentWeightKg));
   const [reminderBusy, setReminderBusy] = useState(false);
+  const [healthBusy, setHealthBusy] = useState(false);
+  const healthAvail = getHealthSyncAvailability();
 
   useEffect(() => {
     setNewWeightText(String(profile.currentWeightKg));
@@ -104,6 +114,7 @@ export function ProfileScreen({
       showsVerticalScrollIndicator={false}
     >
       {/* Consumer profile header */}
+      <CustomBlocksRenderer screen="profile" position="top" onNavigateTab={onNavigateTab} />
       <View
         style={[
           styles.heroCard,
@@ -151,7 +162,7 @@ export function ProfileScreen({
           <View style={styles.cardTitleRow}>
             <Ionicons name="fitness-outline" size={18} color={theme.primaryDark} />
             <Text style={[styles.cardTitle, { color: theme.text }]}>
-              Kế hoạch giảm cân hiện tại
+              {content.sectionTexts.profilePlanTitle}
             </Text>
           </View>
         </View>
@@ -252,6 +263,115 @@ export function ProfileScreen({
         </TouchableOpacity>
       </View>
 
+      {/* Health Connect sync card */}
+      <View
+        style={[
+          styles.card,
+          SHADOW.card,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            borderRadius: theme.cardRadius,
+          },
+        ]}
+      >
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <Ionicons name="heart-outline" size={18} color={theme.primaryDark} />
+            <Text style={[styles.cardTitle, { color: theme.text }]}>
+              Kết nối ứng dụng Sức khỏe
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.modeBadge,
+              { backgroundColor: healthPrefs.connected ? theme.primarySoft : theme.surfaceAlt },
+            ]}
+          >
+            <Text
+              style={[
+                styles.modeBadgeText,
+                { color: healthPrefs.connected ? theme.primaryDark : theme.textSecondary },
+              ]}
+            >
+              {healthPrefs.connected ? 'Đã kết nối' : 'Health Connect'}
+            </Text>
+          </View>
+        </View>
+        <Text style={[styles.switchSub, { color: theme.textSecondary, marginBottom: 10 }]}>
+          Tự động đồng bộ 2 chiều bước chân, calo vận động, cân nặng &amp; bữa ăn với Samsung Health, Xiaomi (Mi Fitness / Zepp), Garmin, Fitbit, Strava thông qua Google Health Connect.
+        </Text>
+        {healthPrefs.connected && (
+          <View
+            style={[
+              styles.planGrid,
+              { backgroundColor: theme.background, borderRadius: theme.buttonRadius, marginBottom: 10 },
+            ]}
+          >
+            <View style={styles.planCell}>
+              <Text style={[styles.planVal, { color: theme.text }]}>
+                {healthPrefs.todaySteps.toLocaleString('vi-VN')}
+              </Text>
+              <Text style={[styles.planLabel, { color: theme.textSecondary }]}>Bước hôm nay</Text>
+            </View>
+            <View style={styles.planCell}>
+              <Text style={[styles.planVal, { color: theme.primaryDark }]}>
+                {healthPrefs.todayActiveCalories}
+              </Text>
+              <Text style={[styles.planLabel, { color: theme.textSecondary }]}>kcal vận động</Text>
+            </View>
+            <View style={styles.planCell}>
+              <Text style={[styles.planVal, { color: theme.text }]}>
+                {healthPrefs.latestWeightKg ? `${healthPrefs.latestWeightKg} kg` : '--'}
+              </Text>
+              <Text style={[styles.planLabel, { color: theme.textSecondary }]}>Cân nặng gần nhất</Text>
+            </View>
+          </View>
+        )}
+        <TouchableOpacity
+          style={[
+            styles.updateWeightBtn,
+            {
+              backgroundColor: healthAvail.supported ? theme.primary : theme.surfaceAlt,
+              borderRadius: theme.buttonRadius,
+              alignItems: 'center',
+              justifyContent: 'center',
+            },
+          ]}
+          disabled={healthBusy}
+          onPress={async () => {
+            if (!healthAvail.supported) {
+              notify('Thông tin Health Connect', healthAvail.reason || 'Chỉ hỗ trợ trên bản Android (.apk / CH Play).');
+              return;
+            }
+            setHealthBusy(true);
+            try {
+              await onSyncHealth();
+            } finally {
+              setHealthBusy(false);
+            }
+          }}
+        >
+          <Text
+            style={[
+              styles.updateWeightText,
+              { color: healthAvail.supported ? '#FFFFFF' : theme.textSecondary },
+            ]}
+          >
+            {healthBusy
+              ? 'Đang đồng bộ...'
+              : healthPrefs.connected
+                ? 'Đồng bộ lại ngay'
+                : 'Kết nối & Đồng bộ Health Connect'}
+          </Text>
+        </TouchableOpacity>
+        {!healthAvail.supported && (
+          <Text style={[styles.switchSub, { color: theme.textMuted, marginTop: 6 }]}>
+            {healthAvail.reason}
+          </Text>
+        )}
+      </View>
+
       {/* Reminders card */}
       <View
         style={[
@@ -268,7 +388,7 @@ export function ProfileScreen({
           <View style={styles.cardTitleRow}>
             <Ionicons name="notifications-outline" size={18} color={theme.primaryDark} />
             <Text style={[styles.cardTitle, { color: theme.text }]}>
-              Nhắc nhở hằng ngày
+              {content.sectionTexts.profileRemindersTitle}
             </Text>
           </View>
           {Platform.OS === 'web' && (
@@ -347,12 +467,13 @@ export function ProfileScreen({
         ]}
       >
         <Text style={[styles.noteTitle, { color: theme.text }]}>
-          Minh bạch về độ chính xác calo
+          {content.sectionTexts.profileTransparencyTitle}
         </Text>
         <Text style={[styles.noteText, { color: theme.textSecondary }]}>
           {content.transparencyNote}
         </Text>
       </View>
+      <CustomBlocksRenderer screen="profile" position="bottom" onNavigateTab={onNavigateTab} />
     </ScrollView>
   );
 }

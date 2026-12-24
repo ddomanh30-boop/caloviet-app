@@ -33,7 +33,9 @@ export function WaterCard({ currentMl, targetMl, onAdd }: WaterCardProps) {
       <View style={styles.headerRow}>
         <View style={styles.titleRow}>
           <Ionicons name="water" size={18} color={theme.info} />
-          <Text style={[styles.title, { color: theme.text }]}>Nước uống hôm nay</Text>
+          <Text style={[styles.title, { color: theme.text }]}>
+            {content.sectionTexts.waterTitle}
+          </Text>
         </View>
         <Text style={styles.amount}>
           <Text style={[styles.current, { color: theme.info }]}>

@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CalorieRing } from '../components/CalorieRing';
+import { CustomBlocksRenderer } from '../components/CustomBlocksRenderer';
 import { MacroBar } from '../components/MacroBar';
 import { WaterCard } from '../components/WaterCard';
 import { useAppConfig } from '../context/AppConfigContext';
@@ -322,7 +323,11 @@ export function HomeScreen({
               activeOpacity={0.85}
             >
               <View style={styles.quickIconCircleWhite}>
-                <Ionicons name="camera" size={19} color={theme.primaryDark} />
+                <Ionicons
+                  name={(content.icons?.quickPhotoIcon || 'camera') as keyof typeof Ionicons.glyphMap}
+                  size={19}
+                  color={theme.primaryDark}
+                />
               </View>
               <Text style={styles.quickTitleWhite}>{content.buttons.quickPhotoTitle}</Text>
               <Text style={styles.quickSubWhite}>{content.buttons.quickPhotoSub}</Text>
@@ -346,7 +351,11 @@ export function HomeScreen({
                 <View
                   style={[styles.quickIconCircleTint, { backgroundColor: theme.primarySoft }]}
                 >
-                  <Ionicons name="barcode-outline" size={19} color={theme.primaryDark} />
+                  <Ionicons
+                    name={(content.icons?.quickBarcodeIcon || 'barcode-outline') as keyof typeof Ionicons.glyphMap}
+                    size={19}
+                    color={theme.primaryDark}
+                  />
                 </View>
                 <Text style={[styles.quickTitleDark, { color: theme.text }]}>
                   {content.buttons.quickBarcodeTitle}
@@ -374,7 +383,11 @@ export function HomeScreen({
               <View
                 style={[styles.quickIconCircleTint, { backgroundColor: theme.primarySoft }]}
               >
-                <Ionicons name="mic" size={19} color={theme.primaryDark} />
+                <Ionicons
+                  name={(content.icons?.quickVoiceIcon || 'mic') as keyof typeof Ionicons.glyphMap}
+                  size={19}
+                  color={theme.primaryDark}
+                />
               </View>
               <Text style={[styles.quickTitleDark, { color: theme.text }]}>
                 {content.buttons.quickVoiceTitle}
@@ -456,7 +469,9 @@ export function HomeScreen({
             <View style={styles.exerciseHeader}>
               <View style={styles.slotTitleRow}>
                 <Ionicons name="fitness-outline" size={18} color={theme.primaryDark} />
-                <Text style={[styles.slotName, { color: theme.text }]}>Vận động hôm nay</Text>
+                <Text style={[styles.slotName, { color: theme.text }]}>
+                  {content.sectionTexts.exerciseTitle}
+                </Text>
               </View>
               <TouchableOpacity
                 style={[styles.addExBtn, { backgroundColor: theme.primarySoft }]}
@@ -497,31 +512,6 @@ export function HomeScreen({
                 </View>
               ))
             )}
-
-            <TouchableOpacity
-              style={[
-                styles.formCheckBanner,
-                {
-                  backgroundColor: theme.heroBg,
-                  borderColor: theme.border,
-                  borderRadius: theme.buttonRadius,
-                },
-              ]}
-              onPress={onOpenFormCheck}
-            >
-              <View style={[styles.formCheckIconBox, { backgroundColor: theme.primary }]}>
-                <Ionicons name="body-outline" size={18} color="#FFFFFF" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.formCheckTitle, { color: theme.text }]}>
-                  {content.formCheckTitle}
-                </Text>
-                <Text style={[styles.formCheckSub, { color: theme.textSecondary }]}>
-                  {content.formCheckSubtitle}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.primaryDark} />
-            </TouchableOpacity>
           </View>
         );
 
@@ -752,7 +742,11 @@ export function HomeScreen({
         </TouchableOpacity>
       </View>
 
+      <CustomBlocksRenderer screen="home" position="top" />
+
       {ux.homeSections.filter((s) => s.enabled).map((s) => renderSection(s.id))}
+
+      <CustomBlocksRenderer screen="home" position="bottom" />
     </ScrollView>
   );
 }
@@ -1003,30 +997,6 @@ const styles = StyleSheet.create({
   exMeta: {
     fontSize: 11.5,
     marginTop: 1,
-  },
-  formCheckBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 12,
-    padding: 11,
-    borderWidth: 1,
-  },
-  formCheckIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  formCheckTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  formCheckSub: {
-    fontSize: 11,
-    marginTop: 1,
-    lineHeight: 15,
   },
   favCard: {
     width: 145,

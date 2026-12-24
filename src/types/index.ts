@@ -279,6 +279,52 @@ export interface ButtonLabelsConfig {
   onboardingStart: string;
 }
 
+export type CmsScreenKey =
+  | 'home'
+  | 'progress'
+  | 'scan'
+  | 'formCheck'
+  | 'profile'
+  | 'onboarding';
+
+export type CustomBlockType = 'banner' | 'image' | 'card' | 'cta';
+
+export interface CustomCmsBlock {
+  id: string;
+  screen: CmsScreenKey;
+  position: 'top' | 'bottom';
+  type: CustomBlockType;
+  enabled: boolean;
+  icon?: string;
+  title?: string;
+  body?: string;
+  imageUrl?: string;
+  imageHeight?: number;
+  ctaText?: string;
+  ctaAction?: 'none' | 'home' | 'progress' | 'scan' | 'formCheck' | 'profile' | 'url';
+  ctaUrl?: string;
+  bgColor?: string;
+  textColor?: string;
+}
+
+export interface IconOverridesConfig {
+  tabIcons: Record<TabKey, string>;
+  quickPhotoIcon: string;
+  quickBarcodeIcon: string;
+  quickVoiceIcon: string;
+}
+
+export interface SectionTextsConfig {
+  exerciseTitle: string;
+  waterTitle: string;
+  scanHeaderTitle: string;
+  profilePlanTitle: string;
+  profileRemindersTitle: string;
+  profileTransparencyTitle: string;
+  formCheckAdvice: string;
+  formCheckRefLine: string;
+}
+
 export interface ContentConfig {
   appName: string;
   greetingPrefix: string;
@@ -292,6 +338,8 @@ export interface ContentConfig {
   transparencyNote: string;
   tabLabels: Record<TabKey, string>;
   buttons: ButtonLabelsConfig;
+  icons: IconOverridesConfig;
+  sectionTexts: SectionTextsConfig;
 }
 
 export type HomeSectionId =
@@ -351,6 +399,7 @@ export interface RemoteAppConfig {
     showAiCoach: boolean;
   };
   ai?: AiConfig;
+  customBlocks?: CustomCmsBlock[];
   managedFoods: VietnameseFoodItem[];
   achievements: AchievementItem[];
 }

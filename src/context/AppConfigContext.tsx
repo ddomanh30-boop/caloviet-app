@@ -50,6 +50,18 @@ function mergeConfig(incoming: Partial<RemoteAppConfig> | null): RemoteAppConfig
         ...DEFAULT_REMOTE_CONFIG.content.buttons,
         ...(incoming.content?.buttons ?? {}),
       },
+      icons: {
+        ...DEFAULT_REMOTE_CONFIG.content.icons,
+        ...(incoming.content?.icons ?? {}),
+        tabIcons: {
+          ...DEFAULT_REMOTE_CONFIG.content.icons.tabIcons,
+          ...(incoming.content?.icons?.tabIcons ?? {}),
+        },
+      },
+      sectionTexts: {
+        ...DEFAULT_REMOTE_CONFIG.content.sectionTexts,
+        ...(incoming.content?.sectionTexts ?? {}),
+      },
     },
     ux: {
       ...DEFAULT_REMOTE_CONFIG.ux,
@@ -82,6 +94,7 @@ function mergeConfig(incoming: Partial<RemoteAppConfig> | null): RemoteAppConfig
           incoming.ai?.openrouterApiKey
       ),
     },
+    customBlocks: Array.isArray(incoming.customBlocks) ? incoming.customBlocks : [],
     managedFoods: Array.isArray(incoming.managedFoods) ? incoming.managedFoods : [],
     achievements:
       Array.isArray(incoming.achievements) && incoming.achievements.length > 0
