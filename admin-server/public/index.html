@@ -632,15 +632,15 @@
       const b = c.buttons;
       const ic = c.icons;
       const st = c.sectionTexts;
+      const r = t.cardRadius + 'px';
+      const br = t.buttonRadius + 'px';
+      const pad = t.density === 'compact' ? '9px' : t.density === 'airy' ? '16px' : '12px';
       const topCustom = (config.customBlocks || []).filter((x) => x.enabled !== false && x.screen === activeScreen && x.position === 'top').map((x) => renderCustomBlockPreview(x, t, r, br)).join('');
       const botCustom = (config.customBlocks || []).filter((x) => x.enabled !== false && x.screen === activeScreen && x.position === 'bottom').map((x) => renderCustomBlockPreview(x, t, r, br)).join('');
       const scr = document.getElementById('phoneScreen');
       const sb = document.getElementById('phoneStatusBar');
       const body = document.getElementById('phoneBody');
       const tb = document.getElementById('phoneTabbar');
-      const r = t.cardRadius + 'px';
-      const br = t.buttonRadius + 'px';
-      const pad = t.density === 'compact' ? '9px' : t.density === 'airy' ? '16px' : '12px';
 
       scr.style.background = t.background;
       scr.style.color = t.text;
