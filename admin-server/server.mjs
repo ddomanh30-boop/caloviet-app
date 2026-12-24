@@ -386,8 +386,7 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
   let lastError = null;
   for (let i = 0; i < modelsToTry.length; i++) {
     const currentModel = modelsToTry[i];
-    const isLast = i === modelsToTry.length - 1;
-    if (!isLast && (modelCooldownUntil.get(currentModel) || 0) > Date.now()) {
+    if ((modelCooldownUntil.get(currentModel) || 0) > Date.now()) {
       continue;
     }
 
@@ -407,7 +406,7 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
       payload.system_instruction = systemInstruction;
     }
 
-    const timeoutMs = currentModel === 'gemini-4-hydrogen' ? 9000 : 18000;
+    const timeoutMs = currentModel === 'gemini-4-hydrogen' ? 8000 : 12000;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let res;
@@ -462,6 +461,9 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
 }
 
 async function callOpenRouter(apiKey, messages, structured) {
+  if ((modelCooldownUntil.get('openrouter/free') || 0) > Date.now()) {
+    throw new Error('OpenRouter đang cooldown.');
+  }
   const body = {
     model: 'openrouter/free',
     messages,
@@ -469,16 +471,31 @@ async function callOpenRouter(apiKey, messages, structured) {
   if (structured) {
     body.response_format = { type: 'json_object' };
   }
-  const res = await fetch(OPENROUTER_CHAT_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  let res;
+  try {
+    res = await fetch(OPENROUTER_CHAT_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    modelCooldownUntil.set('openrouter/free', Date.now() + 2 * 60 * 1000);
+    console.warn('[OpenRouter] timeout/err -> cooldown 2m');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
   const parsed = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 429 || res.status >= 500) {
+      modelCooldownUntil.set('openrouter/free', Date.now() + 2 * 60 * 1000);
+    }
     throw new Error(parsed?.error?.message || `OpenRouter HTTP ${res.status}`);
   }
   const text = parsed?.choices?.[0]?.message?.content;
