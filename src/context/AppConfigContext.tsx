@@ -17,7 +17,7 @@ function getDefaultBackendUrl(): string {
     }
     return window.location.origin;
   }
-  return 'http://192.168.30.167:4000';
+  return 'https://caloviet.onrender.com';
 }
 
 function mergeConfig(incoming: Partial<RemoteAppConfig> | null): RemoteAppConfig {

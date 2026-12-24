@@ -17,7 +17,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://parameter-thunder-buys-three.trycloudflare.com"
+        "EXPO_PUBLIC_API_URL": "https://caloviet.onrender.com"
       }
     },
     "production": {
