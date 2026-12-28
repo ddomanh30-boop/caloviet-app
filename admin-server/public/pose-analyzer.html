@@ -565,8 +565,8 @@
           vid.pause();
         } catch (e) {}
 
-        const targetFps = 4.5;
-        const maxFrames = 60;
+        const targetFps = 3.5;
+        const maxFrames = 45;
         const totalSteps = Math.min(maxFrames, Math.max(18, Math.floor(durationSec * targetFps)));
         const stepSec = durationSec / totalSteps;
 
@@ -577,7 +577,7 @@
           const t = Math.min(durationSec - 0.02, Math.max(0, i * stepSec));
           vid.currentTime = t;
           try {
-            await waitForEvent(vid, 'seeked', 5000);
+            await waitForEvent(vid, 'seeked', 2500);
           } catch (seekErr) {
             continue;
           }
@@ -598,7 +598,7 @@
             }));
           } catch (detErr) {}
 
-          if (lms.length >= 29 && i % 3 === 0) {
+          if (lms.length >= 29 && i % 4 === 0) {
             drawFrameOverlay({ landmarks: lms, status: 'good', valid: true, side: 'left', primaryAngle: null }, 'upper_body');
           }
 

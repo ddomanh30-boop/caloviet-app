@@ -77,15 +77,10 @@ const GEMINI_INTERACTIONS_URL =
   'https://generativelanguage.googleapis.com/v1/interactions';
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
-const MEAL_SYSTEM_INSTRUCTION = `Bạn là chuyên gia dinh dưỡng Việt Nam thực tế, thân thiện, phục vụ người dùng Việt Nam (giảm cân, giữ dáng và tăng cơ).
-Nhiệm vụ của bạn:
-1. Tách bữa ăn thành TỪNG thành phần riêng biệt rõ ràng (món Việt hoặc món Âu) để người dùng chỉnh khẩu phần hoặc xóa món không ăn.
-2. Tham chiếu giá trị dinh dưỡng thực tế theo Viện Dinh dưỡng Việt Nam và USDA. Đảm bảo calories xấp xỉ (4*protein + 4*carbs + 9*fat).
-3. Đặt oilSensitive = true cho món chiên, xào, nướng có phết dầu/bơ/mật ong, kho nhiều mỡ, sốt béo (mỡ hành, mayo, kem tươi, phô mai, cốt dừa).
-4. Nếu có audio, ghi câu người dùng nói vào trường transcript.
-5. Viết mealTip ngắn gọn (1–2 câu tiếng Việt), tích cực, thiết thực.
-6. Viết confidenceNote ngắn gọn (1 câu tiếng Việt) trung thực về phần dễ lệch.
-Luôn trả lời bằng JSON hợp lệ theo schema.`;
+const MEAL_SYSTEM_INSTRUCTION = `Chuyên gia dinh dưỡng Việt Nam.
+Tách bữa ăn thành từng thành phần (Việt/Âu) với calories ≈ 4*P + 4*C + 9*F theo Viện Dinh dưỡng VN & USDA.
+oilSensitive=true cho món chiên/xào/nướng phết dầu/bơ, kho mỡ, sốt béo.
+Nếu có audio, ghi vào transcript. Viết mealTip (1 câu tiếng Việt tích cực) và confidenceNote (1 câu ngắn). Trả đúng JSON schema.`;
 
 const MEAL_ANALYSIS_SCHEMA = {
   type: 'object',
@@ -403,8 +398,8 @@ function setCachedAi(key, value) {
 async function callGemini(apiKey, model, input, structured, systemInstruction) {
   const modelsToTry =
     model === 'gemini-4-hydrogen'
-      ? ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.5-flash']
-      : ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-4-hydrogen'];
+      ? ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+      : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
   const retryableStatuses = new Set([404, 429, 500, 502, 503, 504]);
 
   let lastError = null;
@@ -414,10 +409,18 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
       continue;
     }
 
+    const thinkingLevel =
+      currentModel.includes('lite') || currentModel === 'gemini-3.6-flash'
+        ? 'minimal'
+        : 'low';
     const payload = {
       model: currentModel,
       store: false,
       input,
+      generation_config: {
+        thinking_level: thinkingLevel,
+        max_output_tokens: structured ? 650 : 380,
+      },
     };
     if (structured) {
       payload.system_instruction = systemInstruction || MEAL_SYSTEM_INSTRUCTION;
@@ -430,7 +433,7 @@ async function callGemini(apiKey, model, input, structured, systemInstruction) {
       payload.system_instruction = systemInstruction;
     }
 
-    const timeoutMs = currentModel === 'gemini-4-hydrogen' ? 8000 : 12000;
+    const timeoutMs = currentModel.includes('lite') ? 5500 : 7500;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let res;
@@ -496,7 +499,7 @@ async function callOpenRouter(apiKey, messages, structured) {
     body.response_format = { type: 'json_object' };
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
+  const timer = setTimeout(() => controller.abort(), 5500);
   let res;
   try {
     res = await fetch(OPENROUTER_CHAT_URL, {
@@ -930,8 +933,15 @@ const server = http.createServer(async (req, res) => {
       }
       const safeMime =
         mimeType === 'image/png' || mimeType === 'image/webp' ? mimeType : 'image/jpeg';
+      const photoHash = crypto.createHash('sha256').update(String(base64Image)).digest('hex').slice(0, 24);
+      const photoCacheKey = `photo:${photoHash}`;
+      const cachedPhoto = getCachedAi(photoCacheKey);
+      if (cachedPhoto) {
+        sendJson(res, 200, cachedPhoto);
+        return;
+      }
       const prompt =
-        'Phân tích ảnh bữa ăn này (món Việt hoặc món Âu) hoặc bảng thành phần dinh dưỡng. Tách từng thành phần rõ ràng, ước lượng gram/calo/macro và trả về đúng JSON schema.';
+        'Phân tích ảnh bữa ăn (Việt/Âu) hoặc bảng dinh dưỡng. Tách từng thành phần, ước lượng gram/calo/macro theo JSON schema.';
       const resAi = await runSharedAi({
         structured: true,
         geminiInput: [
@@ -952,12 +962,14 @@ const server = http.createServer(async (req, res) => {
       if (resAi.ok) {
         try {
           const parsedData = parseModelJson(resAi.text);
-          if (parsedData && Array.isArray(parsedData.items) && parsedData.items.length > 0) {
-            sendJson(res, 200, {
+          if (parsedData && parsedData.dishTitle && Array.isArray(parsedData.items) && parsedData.items.length > 0) {
+            const outPayload = {
               ok: true,
               provider: resAi.provider,
               data: parsedData,
-            });
+            };
+            setCachedAi(photoCacheKey, outPayload);
+            sendJson(res, 200, outPayload);
             return;
           }
         } catch (parseErr) {
@@ -1021,10 +1033,18 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, resAi);
         return;
       }
+      const parsedTextData = parseModelJson(resAi.text);
+      if (!parsedTextData || !Array.isArray(parsedTextData.items) || parsedTextData.items.length === 0) {
+        sendJson(res, 200, { ok: false, code: 'INVALID_JSON' });
+        return;
+      }
+      if (!parsedTextData.dishTitle) {
+        parsedTextData.dishTitle = parsedTextData.items[0]?.name || cleanText.slice(0, 40);
+      }
       const outPayload = {
         ok: true,
         provider: resAi.provider,
-        data: parseModelJson(resAi.text),
+        data: parsedTextData,
       };
       setCachedAi(cacheKey, outPayload);
       sendJson(res, 200, outPayload);
@@ -1070,8 +1090,14 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'Thiếu tóm tắt dữ liệu tuần.' });
         return;
       }
+      const coachCacheKey = `coach:${crypto.createHash('sha256').update(String(summary)).digest('hex').slice(0, 20)}`;
+      const cachedCoach = getCachedAi(coachCacheKey);
+      if (cachedCoach) {
+        sendJson(res, 200, cachedCoach);
+        return;
+      }
       const coachSys =
-        'Bạn là huấn luyện viên giảm cân người Việt thân thiện, tích cực. Trả lời bằng tiếng Việt ngắn gọn (3–4 gạch đầu dòng), tập trung vào hành động cụ thể tuần tới.';
+        'Huấn luyện viên dinh dưỡng Việt Nam tích cực. Trả lời 3 gạch đầu dòng ngắn gọn tiếng Việt tập trung hành động tuần tới.';
       const resAi = await runSharedAi({
         structured: false,
         systemInstruction: coachSys,
@@ -1085,7 +1111,9 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, resAi);
         return;
       }
-      sendJson(res, 200, { ok: true, provider: resAi.provider, reply: resAi.text });
+      const coachPayload = { ok: true, provider: resAi.provider, reply: resAi.text };
+      setCachedAi(coachCacheKey, coachPayload);
+      sendJson(res, 200, coachPayload);
       return;
     }
 

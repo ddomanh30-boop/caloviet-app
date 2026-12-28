@@ -106,13 +106,13 @@ export function ScanScreen({
       let base64Image = asset.base64 ?? null;
       let mimeType = asset.mimeType ?? 'image/jpeg';
 
-      // Downscale large camera photos to max 960px JPEG (~80-120KB) for 3-5x faster AI upload & inference
+      // Downscale large camera photos to max 640px JPEG (~35-55KB) for 3-5x faster upload & analysis
       try {
-        const shouldResize = !asset.width || asset.width > 960;
+        const shouldResize = !asset.width || asset.width > 640;
         const resized = await manipulateAsync(
           asset.uri,
-          shouldResize ? [{ resize: { width: 960 } }] : [],
-          { compress: 0.62, format: SaveFormat.JPEG, base64: true }
+          shouldResize ? [{ resize: { width: 640 } }] : [],
+          { compress: 0.55, format: SaveFormat.JPEG, base64: true }
         );
         if (resized.base64) {
           base64Image = resized.base64;

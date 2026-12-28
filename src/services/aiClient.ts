@@ -8,7 +8,10 @@ import {
   analyzeMealTextWithGemini,
   askGeminiCoach,
 } from './geminiService';
-import { parseVietnameseMealTextLocal } from './vietnameseParser';
+import {
+  parseVietnameseMealTextLocal,
+  tryParseVietnameseMealInstant,
+} from './vietnameseParser';
 
 interface RawProxyMeal {
   dishTitle?: string;
@@ -151,6 +154,12 @@ export async function analyzeMealTextAuto(params: {
   extraFoods: VietnameseFoodItem[];
 }): Promise<MealAnalysisResult> {
   const { backendUrl, settings, text, extraFoods } = params;
+
+  // 0. Fast-path (<10ms): khớp trực tiếp kho 580+ món Việt & Âu ngay trên máy
+  const instant = tryParseVietnameseMealInstant(text, extraFoods);
+  if (instant) {
+    return instant;
+  }
 
   const proxied = await callBackendAi(backendUrl, '/api/ai/analyze-text', { text });
   if (proxied?.data?.items?.length) {

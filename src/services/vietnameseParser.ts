@@ -320,3 +320,25 @@ export function parseVietnameseMealTextLocal(
     isDemoMode: false,
   };
 }
+
+/**
+ * Fast-path (<10ms) cho tab Nói / Gõ: nếu mọi món trong câu đều khớp chắc chắn
+ * trong kho 580+ món Việt & Âu, trả kết quả ngay lập tức mà không cần chờ mạng.
+ */
+export function tryParseVietnameseMealInstant(
+  rawText: string,
+  extraFoods: VietnameseFoodItem[] = []
+): MealAnalysisResult | null {
+  const cleaned = rawText.trim();
+  if (!cleaned || cleaned.length > 160) return null;
+
+  const result = parseVietnameseMealTextLocal(cleaned, extraFoods);
+  if (result.items.length === 0) return null;
+
+  const hasEstimated = result.items.some(
+    (item) => item.id.startsWith('est_') || item.cookingMethod === 'Ước lượng tạm'
+  );
+  if (hasEstimated) return null;
+
+  return result;
+}
