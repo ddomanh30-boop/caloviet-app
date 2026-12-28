@@ -68,7 +68,7 @@ export function FormCheckPlayer({
   onNativePoseDone,
   onNativePoseError,
 }: FormCheckPlayerProps) {
-  const { theme } = useAppConfig();
+  const { theme, content } = useAppConfig();
   const webViewRef = useRef<WebViewHandle | null>(null);
   const lastWebViewTimeRef = useRef<number>(-1);
   const [playing, setPlaying] = useState(false);
@@ -85,10 +85,20 @@ export function FormCheckPlayer({
   const poseAnalyzerUri = useMemo(() => {
     if (!nativeRemoteVideoUrl || !backendUrl) return null;
     const base = backendUrl.replace(/\/+$/, '');
-    return `${base}/pose-analyzer?video=${encodeURIComponent(
-      nativeRemoteVideoUrl
-    )}&theme=${encodeURIComponent(theme.primary)}`;
-  }, [nativeRemoteVideoUrl, backendUrl, theme.primary]);
+    const q = [
+      `video=${encodeURIComponent(nativeRemoteVideoUrl)}`,
+      `theme=${encodeURIComponent(theme.primary)}`,
+      `tModel=${encodeURIComponent(content.aiTexts.formLoadingModel)}`,
+      `tScan=${encodeURIComponent(content.aiTexts.formScanning)}`,
+    ].join('&');
+    return `${base}/pose-analyzer?${q}`;
+  }, [
+    nativeRemoteVideoUrl,
+    backendUrl,
+    theme.primary,
+    content.aiTexts.formLoadingModel,
+    content.aiTexts.formScanning,
+  ]);
 
   // Send analyzed report back into WebView so it draws colored skeleton & angle badges
   useEffect(() => {
@@ -212,7 +222,7 @@ export function FormCheckPlayer({
               <View style={styles.uploadingOverlay}>
                 <ActivityIndicator size="large" color={theme.primary} />
                 <Text style={styles.uploadingTitle}>
-                  Đang tải video lên máy chủ AI Form Check...{' '}
+                  {content.aiTexts.formUploading}{' '}
                   {Math.round(analyzeProgress * 100)}%
                 </Text>
                 <View style={styles.progressTrack}>

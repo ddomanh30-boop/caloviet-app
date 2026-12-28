@@ -90,8 +90,8 @@ export async function analyzeVideoWithMediaPipeWeb(
     throw new Error('Video quá ngắn để phân tích. Hãy tải video từ 3–30 giây.');
   }
 
-  const targetFps = 10;
-  const maxFrames = 180;
+  const targetFps = 6;
+  const maxFrames = 80;
   const rawSteps = Math.max(1, Math.floor(durationSec * targetFps));
   const totalSteps = Math.min(maxFrames, rawSteps);
   const stepSec = durationSec / totalSteps;

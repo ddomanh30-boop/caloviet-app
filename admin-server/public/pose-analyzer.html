@@ -170,6 +170,8 @@
     const params = new URLSearchParams(window.location.search);
     const videoUrl = params.get('video') || '';
     const themeColor = params.get('theme') || '#10B981';
+    const textLoadModel = params.get('tModel') || 'Đang nạp AI nhận diện khung xương...';
+    const textScanning = params.get('tScan') || 'Đang quét khung xương & góc khớp...';
     document.documentElement.style.setProperty('--primary', themeColor);
 
     const vid = document.getElementById('vid');
@@ -515,7 +517,7 @@
       }
 
       syncCanvasSize();
-      setProgress(0.05, 'Đang nạp AI MediaPipe Pose...', 'Lần đầu mất khoảng 3–5 giây');
+      setProgress(0.05, textLoadModel, 'Đang khởi tạo nhanh...');
 
       try {
         const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
@@ -542,7 +544,7 @@
           });
         }
 
-        setProgress(0.15, 'Đang tải video tập luyện...', 'Chuẩn bị quét từng khung hình');
+        setProgress(0.15, textScanning, 'Đang mở khung hình video...');
         vid.src = videoUrl;
         vid.load();
         await waitForEvent(vid, 'loadedmetadata', 20000);
@@ -554,14 +556,17 @@
         scrubber.max = String(durationSec);
         tDur.textContent = durationSec.toFixed(1) + 's';
 
-        // Prime decoder on Android WebView
+        // Quick non-blocking decoder kick on Android WebView
         try {
-          await vid.play();
+          const p = vid.play();
+          if (p && p.then) {
+            await Promise.race([p.then(() => vid.pause()), new Promise((r) => setTimeout(r, 350))]);
+          }
           vid.pause();
         } catch (e) {}
 
-        const targetFps = 6;
-        const maxFrames = 96;
+        const targetFps = 4.5;
+        const maxFrames = 60;
         const totalSteps = Math.min(maxFrames, Math.max(18, Math.floor(durationSec * targetFps)));
         const stepSec = durationSec / totalSteps;
 
@@ -572,7 +577,7 @@
           const t = Math.min(durationSec - 0.02, Math.max(0, i * stepSec));
           vid.currentTime = t;
           try {
-            await waitForEvent(vid, 'seeked', 8000);
+            await waitForEvent(vid, 'seeked', 5000);
           } catch (seekErr) {
             continue;
           }
@@ -593,13 +598,13 @@
             }));
           } catch (detErr) {}
 
-          if (lms.length >= 29) {
+          if (lms.length >= 29 && i % 3 === 0) {
             drawFrameOverlay({ landmarks: lms, status: 'good', valid: true, side: 'left', primaryAngle: null }, 'upper_body');
           }
 
           frames.push({ timeSec: Math.round(t * 100) / 100, landmarks: lms });
           const pct = 0.15 + ((i + 1) / (totalSteps + 1)) * 0.85;
-          setProgress(pct, 'Đang nhận diện khung xương... ' + Math.round(pct * 100) + '%', 'Khung ' + (i + 1) + '/' + (totalSteps + 1));
+          setProgress(pct, textScanning + ' ' + Math.round(pct * 100) + '%', 'Khung ' + (i + 1) + '/' + (totalSteps + 1));
         }
 
         vid.currentTime = 0;

@@ -541,8 +541,8 @@ export function ProgressScreen({
                 )}
                 <Text style={[styles.coachBtnText, { color: theme.primaryDark }]}>
                   {coachLoading
-                    ? 'AI Coach đang phân tích...'
-                    : 'Hỏi AI Coach lời khuyên tuần tới'}
+                    ? content.aiTexts.coachLoading
+                    : content.aiTexts.coachBtnLabel}
                 </Text>
               </TouchableOpacity>
             )}
@@ -555,7 +555,7 @@ export function ProgressScreen({
                 ]}
               >
                 <Text style={[styles.coachLabel, { color: theme.primaryDark }]}>
-                  Lời khuyên từ Gemini AI Coach:
+                  {content.aiTexts.coachResultLabel}
                 </Text>
                 <Text style={[styles.coachText, { color: theme.text }]}>
                   {coachAdvice}

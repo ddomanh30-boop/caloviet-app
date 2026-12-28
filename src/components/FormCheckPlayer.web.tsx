@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppConfig } from '../context/AppConfigContext';
 import { COLORS, SHADOW } from '../theme/colors';
 import { FormExerciseId, FramePoseSample } from '../types';
 import {
@@ -212,6 +213,7 @@ export function FormCheckPlayer({
   analyzing = false,
   analyzeProgress = 0,
 }: FormCheckPlayerProps) {
+  const { content } = useAppConfig();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -339,7 +341,7 @@ export function FormCheckPlayer({
           <View style={styles.loadingOverlay}>
             <ActivityIndicator size="large" color={COLORS.primary} />
             <Text style={styles.loadingText}>
-              Đang nhận diện khung xương MediaPipe... {Math.round(analyzeProgress * 100)}%
+              {content.aiTexts.formScanning} {Math.round(analyzeProgress * 100)}%
             </Text>
             <View style={styles.progressTrack}>
               <View

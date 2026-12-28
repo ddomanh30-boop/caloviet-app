@@ -179,7 +179,7 @@ export function MealReviewModal({
             <View style={styles.demoBanner}>
               <Ionicons name="flask-outline" size={16} color={COLORS.warning} />
               <Text style={styles.demoBannerText}>
-                Đang xem dữ liệu Demo món Việt. Thêm Gemini API Key ở tab Hồ sơ để phân tích ảnh & giọng nói thật.
+                Đang xem dữ liệu mẫu món Việt. Bạn có thể chỉnh khẩu phần/dầu mỡ hoặc chụp ảnh bữa ăn thực tế.
               </Text>
             </View>
           )}

@@ -195,7 +195,7 @@
   },
   "ai": {
     "geminiApiKey": "",
-    "geminiModel": "gemini-4-hydrogen",
+    "geminiModel": "gemini-3.5-flash-lite",
     "openrouterApiKey": ""
   },
   "customBlocks": [],

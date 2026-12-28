@@ -526,6 +526,21 @@
       formCheckAdvice: 'Đặt máy ngang hông, quay góc nghiêng 90° (bên trái hoặc phải), thấy rõ từ vai tới cổ chân.',
       formCheckRefLine: 'Đường ngang song song mặt sàn qua gối & đường thẳng đứng qua cổ chân.',
     };
+    const DEFAULT_AI_TEXTS = {
+      scanLoadingPhoto: 'Đang phân tích ảnh món ăn bằng AI...',
+      scanLoadingText: 'Đang phân tích bữa ăn bằng AI...',
+      scanLoadingAudio: 'Đang nghe và bóc tách món ăn bằng AI...',
+      scanLoadingSub: 'Thường mất khoảng 2–4 giây',
+      scanAnalyzeBtn: 'Phân tích bằng AI',
+      scanHeroTitle: 'Chụp bữa ăn hoặc nhãn bao bì',
+      scanHeroDesc: 'AI sẽ tách riêng cơm, thịt, rau, nước sốt, quẩy… Bạn cũng có thể chụp bảng thành phần dinh dưỡng trên bao bì để đọc nhanh.',
+      formUploading: 'Đang tải video lên hệ thống AI Form Check...',
+      formLoadingModel: 'Đang nạp AI nhận diện khung xương...',
+      formScanning: 'Đang quét khung xương & góc khớp...',
+      coachLoading: 'AI Coach đang phân tích dữ liệu tuần...',
+      coachBtnLabel: 'Hỏi AI Coach lời khuyên tuần tới',
+      coachResultLabel: 'Lời khuyên từ AI Coach:',
+    };
     const ICON_CHOICES = [
       ['home-outline', '⌂ Nhà'], ['stats-chart-outline', '📊 Biểu đồ'], ['scan-outline', '◎ Scan'],
       ['body-outline', '🧍 Form'], ['person-outline', '● Hồ sơ'], ['camera', '📷 Camera'],
@@ -562,7 +577,7 @@
       setTimeout(() => el.classList.remove('show'), 2500);
     }
     function ensureConfigDefaults() {
-      if (!config.ai) config.ai = { geminiApiKey: '', geminiModel: 'gemini-4-hydrogen' };
+      if (!config.ai) config.ai = { geminiApiKey: '', geminiModel: 'gemini-3.5-flash-lite' };
       config.content.buttons = { ...DEFAULT_BUTTONS, ...(config.content.buttons || {}) };
       config.content.icons = {
         ...DEFAULT_ICONS,
@@ -570,6 +585,7 @@
         tabIcons: { ...DEFAULT_ICONS.tabIcons, ...(config.content.icons?.tabIcons || {}) },
       };
       config.content.sectionTexts = { ...DEFAULT_SECTION_TEXTS, ...(config.content.sectionTexts || {}) };
+      config.content.aiTexts = { ...DEFAULT_AI_TEXTS, ...(config.content.aiTexts || {}) };
       if (!Array.isArray(config.customBlocks)) config.customBlocks = [];
     }
     function renderCustomBlockPreview(blk, t, r, br) {
@@ -779,12 +795,13 @@
               ${config.ux.showBarcodeTab ? `<div style="flex:1;padding:7px;color:${t.textSecondary}">${esc(b.quickBarcodeTitle)}</div>` : ''}
               <div style="flex:1;padding:7px;color:${t.textSecondary}">${esc(b.quickVoiceTitle)}</div>
             </div>`)}
-          <div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:18px;text-align:center">
+          ${wrapEditable('scanAiTexts', 'Chữ khi Gen AI Scan', `<div style="background:${t.surface};border:1px solid ${t.border};border-radius:${r};padding:18px;text-align:center">
             <div style="font-size:32px;margin-bottom:6px">📸</div>
-            <b style="font-size:13.5px">Chụp bữa ăn hoặc nhãn bao bì</b>
-            <p style="font-size:11px;color:${t.textSecondary};margin:6px 0 12px">AI đang dùng model <b>${esc(config.ai?.geminiModel || 'gemini-4-hydrogen')}</b></p>
+            <b style="font-size:13.5px">${esc(c.aiTexts.scanHeroTitle)}</b>
+            <p style="font-size:11px;color:${t.textSecondary};margin:6px 0 12px;line-height:1.4">${esc(c.aiTexts.scanHeroDesc)}</p>
             ${wrapEditable('scanButtons', 'Nút màn Scan', `<div style="display:flex;gap:8px"><div style="flex:1;background:${t.primary};color:#fff;padding:10px;border-radius:${br};font-size:12px;font-weight:700">${esc(b.scanCapturePhoto)}</div><div style="flex:1;background:${t.primarySoft};color:${t.primaryDark};padding:10px;border-radius:${br};font-size:12px;font-weight:700">${esc(b.scanPickLibrary)}</div></div>`)}
-          </div>` + botCustom;
+            <div style="margin-top:10px;font-size:10px;color:${t.primaryDark};background:${t.primarySoft};padding:6px 8px;border-radius:8px">⏳ ${esc(c.aiTexts.scanLoadingPhoto)} · ${esc(c.aiTexts.scanLoadingSub)}</div>
+          </div>`)}` + botCustom;
       } else if (activeScreen === 'formCheck') {
         body.innerHTML = `
           ${wrapEditable('formCheckBanner', 'Tiêu đề Form Check', `
@@ -795,10 +812,11 @@
           ${topCustom}
           ${wrapEditable('formCheckAdvice', 'Lời khuyên Form Check', `<div style="background:${t.primarySoft};border:1px solid ${t.primaryBorder};border-radius:${br};padding:9px 10px;margin-bottom:10px;font-size:10.5px;line-height:1.45"><b style="display:block;color:${t.text}">${esc(st.formCheckAdvice)}</b><span style="font-size:9.5px;color:${t.textSecondary}">Đường tham chiếu: ${esc(st.formCheckRefLine)}</span></div>`)}
           ${wrapEditable('formCheckUploadBtn', 'Nút tải video', `<div style="background:${t.primary};color:#fff;border-radius:${br};padding:11px;text-align:center;font-size:12.5px;font-weight:800;margin-bottom:10px">⬆ ${esc(b.formCheckUpload)}</div>`)}
-          <div style="background:#0F172A;border-radius:${r};height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;margin-bottom:10px">
-            <div style="font-size:40px">🦴</div>
-            <div style="font-size:11px;color:#A7F3D0;margin-top:6px">● Xanh: Tốt · ● Cam: Chú ý · ● Đỏ: Sửa lỗi</div>
-          </div>` + botCustom;
+          ${wrapEditable('formAiTexts', 'Chữ khi AI đọc video', `<div style="background:#0F172A;border-radius:${r};height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;margin-bottom:10px;padding:12px;text-align:center">
+            <div style="font-size:36px">🦴</div>
+            <div style="font-size:11px;color:#fff;font-weight:700;margin-top:6px">${esc(c.aiTexts.formScanning)}</div>
+            <div style="font-size:10px;color:#A7F3D0;margin-top:4px">● Xanh: Tốt · ● Cam: Chú ý · ● Đỏ: Sửa lỗi</div>
+          </div>`)}` + botCustom;
       } else if (activeScreen === 'profile') {
         body.innerHTML = topCustom + `
           <div style="background:${t.heroBg};border:1px solid ${t.border};border-radius:${r};padding:13px;display:flex;align-items:center;gap:10px;margin-bottom:10px">
@@ -1077,18 +1095,37 @@
               <input type="password" id="aiKey" value="${esc(config.ai?.geminiApiKey || '')}" placeholder="AIzaSy..." />
             </div>
             <div class="field">
-              <label>Model Gemini</label>
+              <label>Model AI tốc độ</label>
               <select id="aiModel">
-                <option value="gemini-4-hydrogen" ${config.ai?.geminiModel !== 'gemini-3.5-flash-lite' ? 'selected' : ''}>Gemini 4 Hydrogen (Khuyên dùng · tự fallback 3.5 Lite)</option>
-                <option value="gemini-3.5-flash-lite" ${config.ai?.geminiModel === 'gemini-3.5-flash-lite' ? 'selected' : ''}>Gemini 3.5 Flash-Lite (Tiết kiệm quota)</option>
+                <option value="gemini-3.5-flash-lite" ${config.ai?.geminiModel !== 'gemini-4-hydrogen' ? 'selected' : ''}>Siêu nhanh ~2 giây (Khuyên dùng · Flash-Lite)</option>
+                <option value="gemini-4-hydrogen" ${config.ai?.geminiModel === 'gemini-4-hydrogen' ? 'selected' : ''}>Chuyên sâu (Hydrogen · tự fallback Flash-Lite)</option>
               </select>
             </div>
             <div class="field">
               <label>OpenRouter API Key (Tùy chọn · dự phòng free)</label>
               <input type="password" id="orKey" value="${esc(config.ai?.openrouterApiKey || '')}" placeholder="sk-or-v1-..." />
             </div>
-            <button class="btn-sec" id="testAiBtn" style="width:100%">Kiểm tra kết nối Gemini</button>
+            <button class="btn-sec" id="testAiBtn" style="width:100%">Kiểm tra kết nối AI</button>
             ${geminiTestResult ? `<div class="test-box ${geminiTestResult.ok ? 'test-ok' : 'test-err'}">${esc(geminiTestResult.text)}</div>` : ''}
+          </div>
+          <div class="group">
+            <h3>✨ Chữ hiển thị khi Gen AI đang chạy</h3>
+            <p style="font-size:11px;color:var(--muted);margin-bottom:8px">Sửa mọi câu thông báo khi AI đang đọc ảnh, giọng nói, video Form Check &amp; AI Coach:</p>
+            ${[
+              ['scanLoadingPhoto', 'Đang quét ảnh món ăn'],
+              ['scanLoadingText', 'Đang phân tích mô tả chữ'],
+              ['scanLoadingAudio', 'Đang nghe giọng nói'],
+              ['scanLoadingSub', 'Dòng phụ ước lượng thời gian'],
+              ['scanAnalyzeBtn', 'Nút phân tích tab Nói / Gõ'],
+              ['scanHeroTitle', 'Tiêu đề khung chụp ảnh'],
+              ['scanHeroDesc', 'Mô tả khung chụp ảnh'],
+              ['formUploading', 'Form Check · Đang tải video lên'],
+              ['formLoadingModel', 'Form Check · Đang nạp AI khung xương'],
+              ['formScanning', 'Form Check · Đang quét khung xương'],
+              ['coachLoading', 'AI Coach · Đang phân tích tuần'],
+              ['coachBtnLabel', 'AI Coach · Nút hỏi lời khuyên'],
+              ['coachResultLabel', 'AI Coach · Tiêu đề kết quả'],
+            ].map(([k, l]) => `<div class="field"><label>${l}</label><input type="text" data-ait="${k}" value="${esc(config.content.aiTexts[k])}" /></div>`).join('')}
           </div>
           <div class="group">
             <h3>Xuất / Nhập cấu hình CMS (JSON)</h3>
@@ -1100,6 +1137,9 @@
         document.getElementById('aiKey').oninput = (e) => { config.ai.geminiApiKey = e.target.value; };
         document.getElementById('orKey').oninput = (e) => { config.ai.openrouterApiKey = e.target.value; };
         document.getElementById('aiModel').onchange = (e) => { config.ai.geminiModel = e.target.value; renderPhone(); };
+        body.querySelectorAll('[data-ait]').forEach((el) => {
+          el.oninput = () => { config.content.aiTexts[el.dataset.ait] = el.value; renderPhone(); };
+        });
         document.getElementById('testAiBtn').onclick = async () => {
           geminiTestResult = { ok: true, text: 'Đang kiểm tra kết nối...' };
           renderInspector();
@@ -1382,6 +1422,32 @@
         subEl.textContent = 'Đổi chữ tiêu đề đầu trang Scan.';
         body.innerHTML = `<div class="group"><div class="field"><label>Tiêu đề Scan</label><input type="text" data-st="scanHeaderTitle" value="${esc(config.content.sectionTexts.scanHeaderTitle)}" /></div></div>`;
         body.querySelector('[data-st="scanHeaderTitle"]').oninput = (e) => { config.content.sectionTexts.scanHeaderTitle = e.target.value; renderPhone(); };
+      } else if (selectedBlock === 'scanAiTexts') {
+        titleEl.textContent = '✨ Chỉnh: Chữ khi Gen AI Scan';
+        subEl.textContent = 'Tùy biến toàn bộ chữ hiển thị khi AI đang phân tích ảnh, chữ & giọng nói.';
+        body.innerHTML = `<div class="group">
+          ${[
+            ['scanHeroTitle', 'Tiêu đề khung chụp ảnh'],
+            ['scanHeroDesc', 'Mô tả khung chụp ảnh'],
+            ['scanLoadingPhoto', 'Chữ khi AI đang đọc ảnh'],
+            ['scanLoadingText', 'Chữ khi AI đang đọc chữ'],
+            ['scanLoadingAudio', 'Chữ khi AI đang nghe giọng nói'],
+            ['scanLoadingSub', 'Dòng phụ thời gian chờ'],
+            ['scanAnalyzeBtn', 'Chữ nút phân tích (tab Nói / Gõ)'],
+          ].map(([k, l]) => `<div class="field"><label>${l}</label><input type="text" data-ait="${k}" value="${esc(config.content.aiTexts[k])}" /></div>`).join('')}
+        </div>`;
+        body.querySelectorAll('[data-ait]').forEach((el) => { el.oninput = () => { config.content.aiTexts[el.dataset.ait] = el.value; renderPhone(); }; });
+      } else if (selectedBlock === 'formAiTexts') {
+        titleEl.textContent = '✨ Chỉnh: Chữ khi AI đọc video Form Check';
+        subEl.textContent = 'Tùy biến chữ tiến trình khi tải video & quét khung xương MediaPipe.';
+        body.innerHTML = `<div class="group">
+          ${[
+            ['formUploading', 'Chữ khi đang tải video lên'],
+            ['formLoadingModel', 'Chữ khi đang nạp AI khung xương'],
+            ['formScanning', 'Chữ khi đang quét khung xương'],
+          ].map(([k, l]) => `<div class="field"><label>${l}</label><input type="text" data-ait="${k}" value="${esc(config.content.aiTexts[k])}" /></div>`).join('')}
+        </div>`;
+        body.querySelectorAll('[data-ait]').forEach((el) => { el.oninput = () => { config.content.aiTexts[el.dataset.ait] = el.value; renderPhone(); }; });
       } else if (selectedBlock === 'formCheckAdvice') {
         titleEl.textContent = '✎ Chỉnh: Lời khuyên Form Check';
         subEl.textContent = 'Đổi hướng dẫn đặt góc quay và đường tham chiếu.';

@@ -62,6 +62,10 @@ function mergeConfig(incoming: Partial<RemoteAppConfig> | null): RemoteAppConfig
         ...DEFAULT_REMOTE_CONFIG.content.sectionTexts,
         ...(incoming.content?.sectionTexts ?? {}),
       },
+      aiTexts: {
+        ...DEFAULT_REMOTE_CONFIG.content.aiTexts,
+        ...(incoming.content?.aiTexts ?? {}),
+      },
     },
     ux: {
       ...DEFAULT_REMOTE_CONFIG.ux,

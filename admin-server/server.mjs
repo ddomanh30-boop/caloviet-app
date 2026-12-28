@@ -181,6 +181,10 @@ function mergeWithDefaults(current) {
         ...def.content.sectionTexts,
         ...(current.content?.sectionTexts || {}),
       },
+      aiTexts: {
+        ...def.content.aiTexts,
+        ...(current.content?.aiTexts || {}),
+      },
     },
     ux: {
       ...def.ux,
@@ -197,9 +201,9 @@ function mergeWithDefaults(current) {
     ai: {
       geminiApiKey: geminiKey,
       geminiModel:
-        current.ai?.geminiModel === 'gemini-3.5-flash-lite'
-          ? 'gemini-3.5-flash-lite'
-          : 'gemini-4-hydrogen',
+        current.ai?.geminiModel === 'gemini-4-hydrogen'
+          ? 'gemini-4-hydrogen'
+          : 'gemini-3.5-flash-lite',
       openrouterApiKey: openrouterKey,
       hasServerKey: Boolean(
         (process.env.GEMINI_API_KEY || geminiKey || '').trim() ||
@@ -375,12 +379,32 @@ function parseModelJson(raw) {
 
 const modelCooldownUntil = new Map();
 const MODEL_COOLDOWN_MS = 5 * 60 * 1000;
+const aiResponseCache = new Map();
+const AI_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function getCachedAi(key) {
+  const entry = aiResponseCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt < Date.now()) {
+    aiResponseCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function setCachedAi(key, value) {
+  if (aiResponseCache.size >= 150) {
+    const oldestKey = aiResponseCache.keys().next().value;
+    if (oldestKey) aiResponseCache.delete(oldestKey);
+  }
+  aiResponseCache.set(key, { value, expiresAt: Date.now() + AI_CACHE_TTL_MS });
+}
 
 async function callGemini(apiKey, model, input, structured, systemInstruction) {
   const modelsToTry =
     model === 'gemini-4-hydrogen'
-      ? ['gemini-4-hydrogen', 'gemini-3.5-flash', 'gemini-3.5-flash-lite']
-      : ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+      ? ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.5-flash']
+      : ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-4-hydrogen'];
   const retryableStatuses = new Set([404, 429, 500, 502, 503, 504]);
 
   let lastError = null;
@@ -977,7 +1001,14 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'Thiếu mô tả bữa ăn.' });
         return;
       }
-      const prompt = `Người dùng mô tả bữa ăn: "${String(text).trim()}". Tách từng thành phần và trả về đúng JSON schema.`;
+      const cleanText = String(text).trim();
+      const cacheKey = `text:${normalizeText(cleanText)}`;
+      const cached = getCachedAi(cacheKey);
+      if (cached) {
+        sendJson(res, 200, cached);
+        return;
+      }
+      const prompt = `Người dùng mô tả bữa ăn: "${cleanText}". Tách từng thành phần và trả về đúng JSON schema.`;
       const resAi = await runSharedAi({
         structured: true,
         geminiInput: prompt,
@@ -990,11 +1021,13 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, resAi);
         return;
       }
-      sendJson(res, 200, {
+      const outPayload = {
         ok: true,
         provider: resAi.provider,
         data: parseModelJson(resAi.text),
-      });
+      };
+      setCachedAi(cacheKey, outPayload);
+      sendJson(res, 200, outPayload);
       return;
     }
 

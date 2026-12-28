@@ -204,7 +204,8 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
 
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['videos'],
-      quality: 0.5,
+      quality: 0.35,
+      videoExportPreset: ImagePicker.VideoExportPreset.MediumQuality,
     });
     if (!res.canceled && res.assets[0]) {
       await uploadAndAnalyzeNativeVideo(res.assets[0]);

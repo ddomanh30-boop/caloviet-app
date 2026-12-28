@@ -17,6 +17,7 @@ import {
   useAudioRecorder,
 } from 'expo-audio';
 import { File } from 'expo-file-system';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { BarcodePanel } from '../components/BarcodePanel';
 import { CustomBlocksRenderer } from '../components/CustomBlocksRenderer';
@@ -66,7 +67,7 @@ export function ScanScreen({
   const recordingActiveRef = useRef(false);
 
   const hasCloudKey = Boolean(settings.geminiApiKey.trim() || config.ai?.hasServerKey);
-  const aiBadgeLabel = hasCloudKey ? 'Gemini AI Free' : 'AI Miễn phí';
+  const aiTexts = content.aiTexts;
 
   useEffect(() => {
     setMode(initialMode);
@@ -83,17 +84,31 @@ export function ScanScreen({
   }, [audioRecorder]);
 
   const processSelectedImage = async (asset: ImagePicker.ImagePickerAsset) => {
-    setLoadingText(
-      hasCloudKey
-        ? 'Đang phân tích món ăn bằng Gemini AI Free...'
-        : 'Đang nhận diện món ăn bằng AI Vision miễn phí...'
-    );
+    setLoadingText(aiTexts.scanLoadingPhoto);
     try {
-      const mimeType = asset.mimeType ?? 'image/jpeg';
+      let base64Image = asset.base64 ?? null;
+      let mimeType = asset.mimeType ?? 'image/jpeg';
+
+      // Downscale large camera photos to max 960px JPEG (~80-120KB) for 3-5x faster AI upload & inference
+      try {
+        const shouldResize = !asset.width || asset.width > 960;
+        const resized = await manipulateAsync(
+          asset.uri,
+          shouldResize ? [{ resize: { width: 960 } }] : [],
+          { compress: 0.62, format: SaveFormat.JPEG, base64: true }
+        );
+        if (resized.base64) {
+          base64Image = resized.base64;
+          mimeType = 'image/jpeg';
+        }
+      } catch {
+        // Fallback to original base64 if manipulation fails on any device
+      }
+
       const result = await analyzeMealPhotoAuto({
         backendUrl,
         settings,
-        base64Image: asset.base64,
+        base64Image,
         mimeType,
         imageUri: asset.uri,
         extraFoods,
@@ -118,7 +133,7 @@ export function ScanScreen({
 
     const res = await ImagePicker.launchCameraAsync({
       mediaTypes: ['images'],
-      quality: 0.65,
+      quality: 0.55,
       base64: true,
     });
 
@@ -136,7 +151,7 @@ export function ScanScreen({
 
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      quality: 0.65,
+      quality: 0.55,
       base64: true,
     });
 
@@ -152,11 +167,7 @@ export function ScanScreen({
       return;
     }
 
-    setLoadingText(
-      hasCloudKey
-        ? 'Đang phân tích bữa ăn bằng Gemini AI Free...'
-        : 'Đang phân tích bằng AI Miễn phí (580+ món Việt & Âu)...'
-    );
+    setLoadingText(aiTexts.scanLoadingText);
     try {
       const result = await analyzeMealTextAuto({
         backendUrl,
@@ -190,7 +201,7 @@ export function ScanScreen({
       const uri = audioRecorder.uri;
       if (!uri) return;
 
-      setLoadingText('Đang nghe và bóc tách món ăn bằng Gemini AI Free...');
+      setLoadingText(aiTexts.scanLoadingAudio);
       const base64Audio = await new File(uri).base64();
 
       const result = await analyzeMealAudioAuto({
@@ -293,36 +304,11 @@ export function ScanScreen({
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
-      {/* Header & AI status pill */}
+      {/* Header (top-right Gemini AI badge removed per user request) */}
       <View style={styles.headerRow}>
         <Text style={[styles.title, { color: theme.text }]}>
           {content.sectionTexts.scanHeaderTitle}
         </Text>
-        <View
-          style={[
-            styles.statusPill,
-            {
-              backgroundColor: theme.primarySoft,
-              borderColor: theme.primaryBorder,
-              borderWidth: 1,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.statusDot,
-              { backgroundColor: theme.primary },
-            ]}
-          />
-          <Text
-            style={[
-              styles.statusText,
-              { color: theme.primaryDark },
-            ]}
-          >
-            {aiBadgeLabel}
-          </Text>
-        </View>
       </View>
 
       {/* Quick shortcut to Food Library (moved from bottom bar) */}
@@ -421,7 +407,7 @@ export function ScanScreen({
         <View style={[styles.loadingCard, SHADOW.card]}>
           <ActivityIndicator size="large" color={theme.primary} />
           <Text style={styles.loadingText}>{loadingText}</Text>
-          <Text style={styles.loadingSub}>Thường mất khoảng 2–5 giây</Text>
+          <Text style={styles.loadingSub}>{aiTexts.scanLoadingSub}</Text>
         </View>
       )}
 
@@ -431,10 +417,8 @@ export function ScanScreen({
             <View style={[styles.heroIconWrap, { backgroundColor: theme.primarySoft }]}>
               <Ionicons name="scan-outline" size={38} color={theme.primaryDark} />
             </View>
-            <Text style={styles.heroTitle}>Chụp bữa ăn hoặc nhãn bao bì</Text>
-            <Text style={styles.heroDesc}>
-              AI sẽ tách riêng cơm, thịt, rau, nước sốt, quẩy… Bạn cũng có thể chụp bảng thành phần dinh dưỡng trên bao bì để đọc nhanh bằng AI.
-            </Text>
+            <Text style={styles.heroTitle}>{aiTexts.scanHeroTitle}</Text>
+            <Text style={styles.heroDesc}>{aiTexts.scanHeroDesc}</Text>
 
             <View style={styles.photoBtnRow}>
               <TouchableOpacity
@@ -565,9 +549,7 @@ export function ScanScreen({
               disabled={Boolean(loadingText)}
             >
               <Ionicons name="sparkles" size={18} color="#FFFFFF" />
-              <Text style={styles.analyzeBtnText}>
-                {hasCloudKey ? 'Phân tích bằng Gemini AI Free' : 'Phân tích bằng AI Miễn phí'}
-              </Text>
+              <Text style={styles.analyzeBtnText}>{aiTexts.scanAnalyzeBtn}</Text>
             </TouchableOpacity>
           </View>
 

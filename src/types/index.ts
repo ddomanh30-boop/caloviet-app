@@ -325,6 +325,22 @@ export interface SectionTextsConfig {
   formCheckRefLine: string;
 }
 
+export interface AiLoadingTextsConfig {
+  scanLoadingPhoto: string;
+  scanLoadingText: string;
+  scanLoadingAudio: string;
+  scanLoadingSub: string;
+  scanAnalyzeBtn: string;
+  scanHeroTitle: string;
+  scanHeroDesc: string;
+  formUploading: string;
+  formLoadingModel: string;
+  formScanning: string;
+  coachLoading: string;
+  coachBtnLabel: string;
+  coachResultLabel: string;
+}
+
 export interface ContentConfig {
   appName: string;
   greetingPrefix: string;
@@ -340,6 +356,7 @@ export interface ContentConfig {
   buttons: ButtonLabelsConfig;
   icons: IconOverridesConfig;
   sectionTexts: SectionTextsConfig;
+  aiTexts: AiLoadingTextsConfig;
 }
 
 export type HomeSectionId =

@@ -103,6 +103,22 @@ export const DEFAULT_REMOTE_CONFIG: RemoteAppConfig = {
       formCheckRefLine:
         'Đường ngang song song mặt sàn qua gối & đường thẳng đứng qua cổ chân.',
     },
+    aiTexts: {
+      scanLoadingPhoto: 'Đang phân tích ảnh món ăn bằng AI...',
+      scanLoadingText: 'Đang phân tích bữa ăn bằng AI...',
+      scanLoadingAudio: 'Đang nghe và bóc tách món ăn bằng AI...',
+      scanLoadingSub: 'Thường mất khoảng 2–4 giây',
+      scanAnalyzeBtn: 'Phân tích bằng AI',
+      scanHeroTitle: 'Chụp bữa ăn hoặc nhãn bao bì',
+      scanHeroDesc:
+        'AI sẽ tách riêng cơm, thịt, rau, nước sốt, quẩy… Bạn cũng có thể chụp bảng thành phần dinh dưỡng trên bao bì để đọc nhanh.',
+      formUploading: 'Đang tải video lên hệ thống AI Form Check...',
+      formLoadingModel: 'Đang nạp AI nhận diện khung xương...',
+      formScanning: 'Đang quét khung xương & góc khớp...',
+      coachLoading: 'AI Coach đang phân tích dữ liệu tuần...',
+      coachBtnLabel: 'Hỏi AI Coach lời khuyên tuần tới',
+      coachResultLabel: 'Lời khuyên từ AI Coach:',
+    },
   },
   ux: {
     homeSections: [

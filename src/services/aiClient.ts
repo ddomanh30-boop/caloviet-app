@@ -119,7 +119,7 @@ export async function analyzeMealPhotoAuto(params: {
       mimeType,
     });
     if (proxied?.data?.items?.length) {
-      return mapProxyMeal(proxied.data, proxied.provider || 'Gemini Free', { imageUri });
+      return mapProxyMeal(proxied.data, 'AI CaloViệt', { imageUri });
     }
   }
 
@@ -154,7 +154,7 @@ export async function analyzeMealTextAuto(params: {
 
   const proxied = await callBackendAi(backendUrl, '/api/ai/analyze-text', { text });
   if (proxied?.data?.items?.length) {
-    return mapProxyMeal(proxied.data, proxied.provider || 'Gemini Free', {
+    return mapProxyMeal(proxied.data, 'AI CaloViệt', {
       fallbackTranscript: text,
     });
   }
@@ -187,7 +187,7 @@ export async function analyzeMealAudioAuto(params: {
     mimeType,
   });
   if (proxied?.data?.items?.length) {
-    return mapProxyMeal(proxied.data, proxied.provider || 'Gemini Free');
+    return mapProxyMeal(proxied.data, 'AI CaloViệt');
   }
 
   if (settings.geminiApiKey.trim()) {
@@ -199,7 +199,7 @@ export async function analyzeMealAudioAuto(params: {
     );
   }
 
-  throw new Error('Ghi âm audio trên mobile cần dán 1 Gemini API Key miễn phí trong CMS.');
+  throw new Error('Chưa kết nối được máy chủ phân tích giọng nói. Vui lòng thử lại hoặc gõ mô tả món ăn.');
 }
 
 function buildLocalCoachAdvice(summary: string): string {
@@ -274,7 +274,7 @@ export async function askWeeklyCoachAuto(params: {
 
   const proxied = await callBackendAi(backendUrl, '/api/ai/coach', { summary });
   if (proxied?.reply) {
-    return { advice: proxied.reply, provider: proxied.provider || 'Gemini Free' };
+    return { advice: proxied.reply, provider: 'AI Coach' };
   }
 
   if (settings.geminiApiKey.trim()) {
