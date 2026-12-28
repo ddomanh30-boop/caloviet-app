@@ -1,17 +1,17 @@
-name: Keep CaloViet Alive 24/7
+name: Keep CaloViet Alive 24/7 (Backup)
 
 on:
   schedule:
-    # Ping Render every 8 minutes so the free instance never hits its 15-minute idle sleep
-    - cron: '*/8 * * * *'
+    # Secondary backup ping (GitHub throttles frequent schedules; pair with UptimeRobot/cron-job.org every 5 min)
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
       - name: Ping CaloViet health endpoint
         run: |
-          curl -fsS --retry 2 --retry-delay 5 --max-time 35 https://caloviet.onrender.com/api/health
+          curl -fsS --retry 3 --retry-delay 10 --max-time 65 https://caloviet.onrender.com/api/health
           echo ""
