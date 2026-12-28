@@ -54,9 +54,9 @@ export function BarcodePanel({
       } else {
         chooseAction(
           'Chưa có sản phẩm này',
-          `Open Food Facts chưa có dữ liệu cho mã ${clean}. Bạn có thể chụp bảng dinh dưỡng trên bao bì bằng AI hoặc tự tạo trong Món của tôi.`,
+          `Open Food Facts chưa có dữ liệu cho mã ${clean}. Bạn có thể chụp bảng dinh dưỡng trên bao bì hoặc tự tạo trong Món của tôi.`,
           [
-            { text: 'Chụp nhãn bằng AI', onPress: onFallbackToPhoto },
+            { text: 'Chụp bảng dinh dưỡng', onPress: onFallbackToPhoto },
             { text: 'Tạo món thủ công', onPress: onFallbackToLibrary },
             { text: 'Đóng', style: 'cancel' },
           ]
@@ -169,7 +169,7 @@ export function BarcodePanel({
       <View style={styles.tipBox}>
         <Ionicons name="camera-outline" size={16} color={COLORS.primaryDark} />
         <Text style={styles.tipText}>
-          Mẹo: Nếu mã vạch nội địa chưa có trên Open Food Facts, bạn có thể chụp thẳng <Text style={{ fontWeight: '700' }}>bảng thành phần dinh dưỡng trên bao bì</Text> ở tab Chụp ảnh AI.
+          Mẹo: Nếu mã vạch nội địa chưa có trên Open Food Facts, bạn có thể chụp thẳng <Text style={{ fontWeight: '700' }}>bảng thành phần dinh dưỡng trên bao bì</Text> ở tab Ảnh.
         </Text>
       </View>
     </View>

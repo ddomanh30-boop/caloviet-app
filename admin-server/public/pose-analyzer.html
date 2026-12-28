@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>CaloViệt · MediaPipe Pose Analyzer</title>
+  <title>CaloViệt · Phân tích kỹ thuật tập luyện</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -148,8 +148,8 @@
     <canvas id="cvs"></canvas>
     <div class="overlay" id="overlay">
       <div class="spinner"></div>
-      <div class="ov-title" id="ovTitle">Đang nạp AI MediaPipe Pose...</div>
-      <div class="ov-sub" id="ovSub">Chuẩn bị nhận diện khung xương & góc khớp</div>
+      <div class="ov-title" id="ovTitle">Chờ chút nữa thôi, đang khởi tạo phân tích...</div>
+      <div class="ov-sub" id="ovSub">Đang chuẩn bị tính toán góc khớp &amp; kỹ thuật tập cho bạn</div>
       <div class="track"><div class="fill" id="fill"></div></div>
     </div>
   </div>
@@ -170,8 +170,8 @@
     const params = new URLSearchParams(window.location.search);
     const videoUrl = params.get('video') || '';
     const themeColor = params.get('theme') || '#10B981';
-    const textLoadModel = params.get('tModel') || 'Đang nạp AI nhận diện khung xương...';
-    const textScanning = params.get('tScan') || 'Đang quét khung xương & góc khớp...';
+    const textLoadModel = params.get('tModel') || 'Chờ chút nữa thôi, đang khởi tạo phân tích động tác...';
+    const textScanning = params.get('tScan') || 'Đang tính toán khung xương & góc khớp...';
     document.documentElement.style.setProperty('--primary', themeColor);
 
     const vid = document.getElementById('vid');
@@ -517,7 +517,7 @@
       }
 
       syncCanvasSize();
-      setProgress(0.05, textLoadModel, 'Đang khởi tạo nhanh...');
+      setProgress(0.05, textLoadModel, 'Chờ chút nữa thôi, cố gắng hôm nay tạo nên kết quả ngày mai!');
 
       try {
         const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
@@ -544,7 +544,7 @@
           });
         }
 
-        setProgress(0.15, textScanning, 'Đang mở khung hình video...');
+        setProgress(0.15, textScanning, 'Đang tính toán từng nhịp chuyển động của bạn...');
         vid.src = videoUrl;
         vid.load();
         await waitForEvent(vid, 'loadedmetadata', 20000);
@@ -612,7 +612,7 @@
         controls.classList.remove('hidden');
         postToApp({ type: 'POSE_DONE', frames, durationSec: Math.round(durationSec * 100) / 100 });
       } catch (err) {
-        const message = err && err.message ? err.message : 'Không thể phân tích video bằng MediaPipe Pose.';
+        const message = err && err.message ? err.message : 'Chưa thể phân tích kỹ thuật trên video này. Hãy thử video rõ người hơn.';
         ovTitle.textContent = 'Chưa phân tích được video';
         ovSub.textContent = message;
         postToApp({ type: 'POSE_ERROR', message });

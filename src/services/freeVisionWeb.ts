@@ -173,7 +173,7 @@ export async function analyzePhotoWithFreeMediaPipeWeb(
       portionMultiplier: 1,
       oilLevel: 'normal',
       oilSensitive: true,
-      cookingMethod: 'Ước lượng AI',
+      cookingMethod: 'Ước lượng chuẩn',
       source: 'demo',
     };
   }
@@ -182,8 +182,8 @@ export async function analyzePhotoWithFreeMediaPipeWeb(
     dishTitle,
     items: [item],
     mealTip:
-      'AI Vision miễn phí (MediaPipe) đã nhận diện sơ bộ món ăn — bạn hãy kiểm tra lại tên món, khẩu phần và mức dầu mỡ trước khi lưu nhé!',
-    confidenceNote: `Nhận diện trực tiếp bởi Google MediaPipe Vision miễn phí (${matchedLabel || dishTitle}, độ tin cậy ~${Math.max(15, matchedScore)}%).`,
+      'Hệ thống đã nhận diện sơ bộ món ăn — bạn hãy kiểm tra lại tên món, khẩu phần và mức dầu mỡ trước khi lưu nhé!',
+    confidenceNote: `Ước lượng dinh dưỡng cho ${matchedLabel || dishTitle} (độ phù hợp ~${Math.max(15, matchedScore)}%). Bạn có thể tinh chỉnh khẩu phần cho chính xác hơn.`,
     imageUri,
     isDemoMode: false,
   };

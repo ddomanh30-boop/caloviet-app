@@ -148,7 +148,7 @@ export function ProgressScreen({
       setCoachAdvice(advice);
     } catch (err) {
       notify(
-        'Không gọi được AI Coach',
+        'Chưa tạo được lời khuyên',
         err instanceof Error ? err.message : 'Vui lòng thử lại sau.'
       );
     } finally {

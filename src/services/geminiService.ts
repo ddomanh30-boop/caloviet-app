@@ -144,7 +144,7 @@ function normalizeMealResult(
 ): MealAnalysisResult {
   const rawItems = Array.isArray(payload.items) ? payload.items : [];
   if (rawItems.length === 0) {
-    throw new Error('AI không nhận diện được thành phần món ăn nào. Hãy thử chụp rõ hơn hoặc mô tả chi tiết hơn.');
+    throw new Error('Chưa nhận diện được thành phần món ăn nào. Hãy thử chụp rõ hơn hoặc mô tả chi tiết hơn.');
   }
 
   const items: AnalyzedDishItem[] = rawItems.map((item) => ({
@@ -170,7 +170,7 @@ function normalizeMealResult(
       'Bạn có thể chỉnh nhanh khẩu phần và mức dầu mỡ trước khi lưu vào nhật ký.',
     confidenceNote:
       (payload.confidenceNote ?? '').trim() ||
-      'Ước lượng bởi Gemini AI — có thể sai số ~10–20% tùy dầu mỡ và gia vị ẩn.',
+      'Giá trị calo là ước lượng tham khảo — có thể chênh ~10–20% tùy lượng dầu mỡ và gia vị.',
     transcript: (payload.transcript ?? extras?.fallbackTranscript ?? '').trim() || undefined,
     imageUri: extras?.imageUri,
     isDemoMode: false,

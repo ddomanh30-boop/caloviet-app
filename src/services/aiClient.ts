@@ -55,7 +55,7 @@ function mapProxyMeal(
       'Bạn có thể chỉnh khẩu phần và dầu mỡ trước khi lưu.',
     confidenceNote:
       (data.confidenceNote || '').trim() ||
-      `Phân tích bởi ${provider} miễn phí.`,
+      'Giá trị dinh dưỡng là ước lượng tham khảo — bạn có thể chỉnh khẩu phần cho sát thực tế.',
     transcript: (data.transcript || extras?.fallbackTranscript || '').trim() || undefined,
     imageUri: extras?.imageUri,
     isDemoMode: false,
@@ -119,7 +119,7 @@ export async function analyzeMealPhotoAuto(params: {
       mimeType,
     });
     if (proxied?.data?.items?.length) {
-      return mapProxyMeal(proxied.data, 'AI CaloViệt', { imageUri });
+      return mapProxyMeal(proxied.data, 'CaloViệt', { imageUri });
     }
   }
 
@@ -140,7 +140,7 @@ export async function analyzeMealPhotoAuto(params: {
   }
 
   throw new Error(
-    'Không thể kết nối máy chủ AI miễn phí. Hãy kiểm tra mạng internet hoặc dùng tab Nói / Gõ (chạy cả khi offline).'
+    'Chưa kết nối được máy chủ lúc này. Hãy kiểm tra mạng internet hoặc dùng tab Nói / Gõ (chạy cả khi offline).'
   );
 }
 
@@ -154,7 +154,7 @@ export async function analyzeMealTextAuto(params: {
 
   const proxied = await callBackendAi(backendUrl, '/api/ai/analyze-text', { text });
   if (proxied?.data?.items?.length) {
-    return mapProxyMeal(proxied.data, 'AI CaloViệt', {
+    return mapProxyMeal(proxied.data, 'CaloViệt', {
       fallbackTranscript: text,
     });
   }
@@ -187,7 +187,7 @@ export async function analyzeMealAudioAuto(params: {
     mimeType,
   });
   if (proxied?.data?.items?.length) {
-    return mapProxyMeal(proxied.data, 'AI CaloViệt');
+    return mapProxyMeal(proxied.data, 'CaloViệt');
   }
 
   if (settings.geminiApiKey.trim()) {
@@ -246,7 +246,7 @@ function buildLocalCoachAdvice(summary: string): string {
     }
   } else {
     bullets.push(
-      '• Năng lượng: Hãy ghi đều bữa ăn 3–5 ngày tới để AI Coach đánh giá chính xác mức thâm hụt hoặc dư thừa calo.'
+      '• Năng lượng: Hãy ghi đều bữa ăn 3–5 ngày tới để hệ thống đánh giá chính xác mức thâm hụt hoặc dư thừa calo.'
     );
   }
 
@@ -274,7 +274,7 @@ export async function askWeeklyCoachAuto(params: {
 
   const proxied = await callBackendAi(backendUrl, '/api/ai/coach', { summary });
   if (proxied?.reply) {
-    return { advice: proxied.reply, provider: 'AI Coach' };
+    return { advice: proxied.reply, provider: 'CaloViệt' };
   }
 
   if (settings.geminiApiKey.trim()) {
@@ -290,5 +290,5 @@ export async function askWeeklyCoachAuto(params: {
     }
   }
 
-  return { advice: buildLocalCoachAdvice(summary), provider: 'AI Coach miễn phí' };
+  return { advice: buildLocalCoachAdvice(summary), provider: 'CaloViệt' };
 }

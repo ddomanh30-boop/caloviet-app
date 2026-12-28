@@ -59,6 +59,7 @@ export function ScanScreen({
   const [mode, setMode] = useState<ScanMode>(initialMode);
   const [mealText, setMealText] = useState('');
   const [loadingText, setLoadingText] = useState<string | null>(null);
+  const [loadingSubIdx, setLoadingSubIdx] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
 
@@ -68,6 +69,22 @@ export function ScanScreen({
 
   const hasCloudKey = Boolean(settings.geminiApiKey.trim() || config.ai?.hasServerKey);
   const aiTexts = content.aiTexts;
+  const motivationalLoadingLines = [
+    aiTexts.scanLoadingSub,
+    'Chờ chút nữa thôi, đang tính toán chi tiết từng thành phần...',
+    'Kiên trì từng bữa nhỏ, kết quả lớn đang tới rất gần!',
+  ];
+
+  useEffect(() => {
+    if (!loadingText) {
+      setLoadingSubIdx(0);
+      return;
+    }
+    const id = setInterval(() => {
+      setLoadingSubIdx((prev) => (prev + 1) % motivationalLoadingLines.length);
+    }, 2400);
+    return () => clearInterval(id);
+  }, [loadingText, motivationalLoadingLines.length]);
 
   useEffect(() => {
     setMode(initialMode);
@@ -407,7 +424,9 @@ export function ScanScreen({
         <View style={[styles.loadingCard, SHADOW.card]}>
           <ActivityIndicator size="large" color={theme.primary} />
           <Text style={styles.loadingText}>{loadingText}</Text>
-          <Text style={styles.loadingSub}>{aiTexts.scanLoadingSub}</Text>
+          <Text style={styles.loadingSub}>
+            {motivationalLoadingLines[loadingSubIdx] || aiTexts.scanLoadingSub}
+          </Text>
         </View>
       )}
 

@@ -145,7 +145,7 @@ export function FormCheckPlayer({
         onNativePoseError?.(
           typeof msg.message === 'string'
             ? msg.message
-            : 'Không thể chạy MediaPipe Pose trên video này.'
+            : 'Chưa thể phân tích kỹ thuật trên video này. Hãy thử quay rõ người hơn.'
         );
       } else if (msg.type === 'POSE_TIME' && typeof msg.timeSec === 'number') {
         lastWebViewTimeRef.current = msg.timeSec;
@@ -210,7 +210,7 @@ export function FormCheckPlayer({
               onMessage={handleWebViewMessage}
               onError={() => {
                 onNativePoseError?.(
-                  'Không thể tải bộ phân tích MediaPipe Pose. Vui lòng kiểm tra kết nối mạng.'
+                  'Không thể tải trình phân tích video. Vui lòng kiểm tra kết nối mạng.'
                 );
               }}
             />
@@ -329,7 +329,7 @@ export function FormCheckPlayer({
             <Ionicons name="body-outline" size={40} color="#64748B" />
             <Text style={styles.placeholderTitle}>Chưa có video tập luyện</Text>
             <Text style={styles.placeholderSub}>
-              Tải video tập luyện lên để MediaPipe Pose tự động nhận diện khung xương, đo góc khớp và hướng dẫn sửa lỗi kỹ thuật.
+              Tải video tập luyện lên để hệ thống tự động nhận diện khung xương, đo góc khớp và hướng dẫn sửa lỗi kỹ thuật.
             </Text>
           </View>
         )}

@@ -43,7 +43,7 @@
     "onboardingSubtitle": "Chỉ mất 15 giây để tính ngân sách Calo, Đạm và lộ trình phù hợp với nhịp sống của bạn.",
     "formCheckTitle": "Form Check ",
     "formCheckSubtitle": "Quét khung xương, đo góc khớp, đếm rep & sửa lỗi ngay trên video",
-    "transparencyNote": "Calo Việt kết hợp AI tách từng thành phần, nút chỉnh nhanh khẩu phần/dầu mỡ và Adaptive TDEE để bạn giảm cân bền vững thay vì ám ảnh sai số nhỏ từng bữa.",
+    "transparencyNote": "CaloViệt tự động tách từng thành phần, có nút chỉnh nhanh khẩu phần/dầu mỡ và Adaptive TDEE để bạn giảm cân bền vững thay vì ám ảnh sai số nhỏ từng bữa.",
     "tabLabels": {
       "home": "Hôm nay",
       "progress": "Tiến độ",
@@ -215,7 +215,7 @@
       "fat": 20,
       "oilSensitive": true,
       "emoji": "🍰",
-      "description": "Tự động thêm từ AI Scan."
+      "description": "Tự động thêm từ nhật ký quét món."
     },
     {
       "id": "scan-1798128997417-42480",
@@ -232,7 +232,7 @@
       "fat": 1,
       "oilSensitive": true,
       "emoji": "🍨",
-      "description": "Tự động thêm từ AI Scan."
+      "description": "Tự động thêm từ nhật ký quét món."
     },
     {
       "id": "scan-1798128942958-81846",
@@ -249,7 +249,7 @@
       "fat": 60,
       "oilSensitive": true,
       "emoji": "🍰",
-      "description": "Tự động thêm từ AI Scan."
+      "description": "Tự động thêm từ nhật ký quét món."
     },
     {
       "id": "scan-1798128942959-9988",
@@ -266,7 +266,7 @@
       "fat": 16,
       "oilSensitive": true,
       "emoji": "🍨",
-      "description": "Tự động thêm từ AI Scan."
+      "description": "Tự động thêm từ nhật ký quét món."
     },
     {
       "id": "scan-1798106939327-18619",
@@ -283,7 +283,7 @@
       "fat": 0.7,
       "oilSensitive": false,
       "emoji": "🍚",
-      "description": "Tự động thêm từ AI Scan."
+      "description": "Tự động thêm từ nhật ký quét món."
     },
     {
       "id": "scan-1798106939327-86627",
@@ -300,7 +300,7 @@
       "fat": 15.5,
       "oilSensitive": true,
       "emoji": "🍽️",
-      "description": "Tự động thêm từ AI Scan."
+      "description": "Tự động thêm từ nhật ký quét món."
     },
     {
       "id": "scan-1798106939328-67741",
@@ -317,7 +317,7 @@
       "fat": 10.8,
       "oilSensitive": true,
       "emoji": "🥚",
-      "description": "Tự động thêm từ AI Scan."
+      "description": "Tự động thêm từ nhật ký quét món."
     },
     {
       "id": "scan-1798106939328-85497",
@@ -334,7 +334,7 @@
       "fat": 5.6,
       "oilSensitive": true,
       "emoji": "🥤",
-      "description": "Tự động thêm từ AI Scan."
+      "description": "Tự động thêm từ nhật ký quét món."
     }
   ],
   "achievements": [

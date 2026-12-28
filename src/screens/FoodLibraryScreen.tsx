@@ -264,7 +264,7 @@ export function FoodLibraryScreen({
             <Text style={styles.emptySub}>
               {category === 'custom'
                 ? 'Bấm “+ Tạo món của tôi” ở góc trên để lưu công thức hoặc đồ ăn quen thuộc.'
-                : 'Thử đổi từ khóa ngắn hơn hoặc dùng tab Scan AI để nhập món tự do.'}
+                : 'Thử đổi từ khóa ngắn hơn hoặc dùng tab Scan để nhập món tự do.'}
             </Text>
           </View>
         }

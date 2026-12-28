@@ -198,7 +198,7 @@ export async function analyzeFoodPhotoFree(base64Image, mimeType = 'image/jpeg')
   const results = await classifier(image, { topk: 3 });
 
   if (!Array.isArray(results) || results.length === 0) {
-    throw new Error('AI chưa nhận diện được món ăn trong ảnh.');
+    throw new Error('Chưa nhận diện rõ món ăn trong ảnh. Hãy thử chụp sáng và gần món hơn.');
   }
 
   const top1 = results[0];
@@ -253,8 +253,8 @@ export async function analyzeFoodPhotoFree(base64Image, mimeType = 'image/jpeg')
 
   const confidenceNote =
     altNames.length > 0
-      ? `Nhận diện miễn phí Food-101: ${primary.name} (${top1Pct}%). Gợi ý khác: ${altNames.join(', ')}. Hãy chỉnh khẩu phần nếu cần.`
-      : `Nhận diện miễn phí Food-101: ${primary.name} (${top1Pct}%). Giá trị calo là ước lượng chuẩn — hãy chỉnh khẩu phần/dầu mỡ theo đĩa thực tế.`;
+      ? `Ước lượng sơ bộ: ${primary.name} (${top1Pct}%). Gợi ý khác: ${altNames.join(', ')}. Hãy chỉnh khẩu phần nếu cần.`
+      : `Ước lượng dinh dưỡng cho ${primary.name} (${top1Pct}%). Hãy chỉnh khẩu phần và mức dầu mỡ theo đĩa thực tế của bạn.`;
 
   return {
     dishTitle: primary.name,

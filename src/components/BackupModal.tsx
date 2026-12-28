@@ -109,7 +109,7 @@ export function BackupModal({
     confirmAction({
       title: 'Xóa toàn bộ dữ liệu?',
       message:
-        'Hành động này sẽ xóa hồ sơ, nhật ký ăn uống, cân nặng, nước uống, vận động và món tự tạo (giữ lại Gemini API Key). App sẽ quay về màn hình Onboarding.',
+        'Hành động này sẽ xóa hồ sơ, nhật ký ăn uống, cân nặng, nước uống, vận động và món tự tạo. App sẽ quay về màn hình thiết lập ban đầu.',
       confirmText: 'Xóa hết',
       destructive: true,
       onConfirm: () => {

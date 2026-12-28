@@ -359,7 +359,7 @@ export function FormCheckPlayer({
             <Ionicons name="body-outline" size={44} color="#64748B" />
             <Text style={styles.placeholderTitle}>Chưa có video tập luyện</Text>
             <Text style={styles.placeholderSub}>
-              Tải video tập luyện lên để MediaPipe nhận diện khung xương, đo góc khớp và hướng dẫn sửa lỗi kỹ thuật.
+              Tải video tập luyện lên để hệ thống tự động nhận diện khung xương, đo góc khớp và hướng dẫn sửa lỗi kỹ thuật.
             </Text>
           </View>
         )}

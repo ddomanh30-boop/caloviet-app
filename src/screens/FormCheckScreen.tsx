@@ -74,7 +74,7 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
         'Không thể phân tích video',
         err instanceof Error
           ? err.message
-          : 'Đã xảy ra lỗi khi chạy MediaPipe Pose. Hãy kiểm tra kết nối mạng và định dạng video (MP4/WebM).'
+          : 'Đã xảy ra lỗi khi đọc video. Hãy kiểm tra kết nối mạng và định dạng video (MP4/WebM).'
       );
     } finally {
       setAnalyzing(false);
@@ -84,7 +84,7 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
   const uploadAndAnalyzeNativeVideo = async (asset: ImagePicker.ImagePickerAsset) => {
     const base = backendUrl.replace(/\/+$/, '');
     if (!base) {
-      notify('Chưa có máy chủ', 'Không tìm thấy địa chỉ máy chủ AI Form Check.');
+      notify('Chưa có máy chủ', 'Không tìm thấy địa chỉ máy chủ xử lý video.');
       return;
     }
 
@@ -154,7 +154,7 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
       setAnalyzing(false);
       setAnalyzeProgress(0);
       notify(
-        'Không thể tải video lên AI',
+        'Không thể tải video lên',
         err instanceof Error
           ? err.message
           : 'Vui lòng kiểm tra kết nối mạng và chọn video MP4 ngắn hơn (5–25 giây).'
@@ -214,7 +214,7 @@ export function FormCheckScreen({ onClose, onLogWorkout }: FormCheckScreenProps)
 
   const handleSaveWorkout = () => {
     const minutes = Math.max(10, Math.round(((report?.durationSec ?? 0) * 6) / 60) || 20);
-    onLogWorkout(`Tập ${meta.shortLabel} (AI Form Check)`, minutes);
+    onLogWorkout(`Tập ${meta.shortLabel} (Form Check)`, minutes);
     notify(
       'Đã ghi nhận buổi tập',
       `Đã thêm "Tập ${meta.shortLabel}" (${minutes} phút) vào mục Vận động hôm nay!`

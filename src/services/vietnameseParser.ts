@@ -302,7 +302,7 @@ export function parseVietnameseMealTextLocal(
       'Bữa ăn khá đậm năng lượng. Nếu bạn đang giảm cân, có thể bù thêm rau xanh và giảm nhẹ dầu mỡ/đường ở bữa sau nhé.';
   }
   if (estimatedNewNames.length > 0) {
-    mealTip = `AI Miễn phí đã tự ước lượng dinh dưỡng cho "${estimatedNewNames.join(', ')}" theo nguyên liệu & cách chế biến — bạn có thể chỉnh lại số gram trước khi lưu.`;
+    mealTip = `Hệ thống đã tự ước lượng dinh dưỡng cho "${estimatedNewNames.join(', ')}" theo nguyên liệu & cách chế biến — bạn có thể chỉnh lại số gram trước khi lưu.`;
   }
 
   return {
@@ -314,8 +314,8 @@ export function parseVietnameseMealTextLocal(
     mealTip,
     confidenceNote:
       estimatedNewNames.length > 0
-        ? 'AI Miễn phí tích hợp — ước lượng theo nguyên liệu & kho 580+ món Việt/Âu.'
-        : 'AI Miễn phí tích hợp — đối chiếu trực tiếp với kho 580+ món Việt & Âu.',
+        ? 'Ước lượng theo nguyên liệu & dữ liệu 580+ món Việt/Âu.'
+        : 'Đối chiếu trực tiếp với kho 580+ món Việt & Âu.',
     transcript: cleaned,
     isDemoMode: false,
   };

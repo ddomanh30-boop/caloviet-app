@@ -82,7 +82,7 @@ export function findNewFoodsFromScan(
       description:
         item.source === 'barcode'
           ? 'Tự động thêm từ Quét mã vạch.'
-          : 'Tự động thêm từ AI Scan.',
+          : 'Tự động lưu từ nhật ký bữa ăn.',
     });
   }
 
