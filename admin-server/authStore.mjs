@@ -14,6 +14,57 @@ function getAuthSecret() {
   );
 }
 
+function getSupabaseConfig() {
+  const url = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const key = String(
+    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+  ).trim();
+  if (!url || !key) return null;
+  return { url, key };
+}
+
+export function getAuthStorageMode() {
+  return getSupabaseConfig() ? 'supabase' : 'local';
+}
+
+function buildSupabaseHeaders(key, extra = {}) {
+  const headers = {
+    apikey: key,
+    'Content-Type': 'application/json',
+    ...extra,
+  };
+  if (!key.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
+async function sbRequest(sb, restPath, { method = 'GET', body, prefer } = {}) {
+  const headers = buildSupabaseHeaders(sb.key, prefer ? { Prefer: prefer } : {});
+  const resp = await fetch(`${sb.url}/rest/v1${restPath}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await resp.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = text;
+  }
+  if (!resp.ok) {
+    const msg =
+      (json && (json.message || json.error || json.hint)) ||
+      `Supabase HTTP ${resp.status}`;
+    const err = new Error(String(msg));
+    err.status = resp.status;
+    err.code = json?.code;
+    throw err;
+  }
+  return json;
+}
+
 function getUsersFilePath(configDir) {
   return path.join(configDir, 'users.json');
 }
@@ -136,6 +187,25 @@ export function evaluateSubscription(sub) {
   return { plan, status: 'active', startedAt, expiresAt, source, note };
 }
 
+function rowToRawUser(row) {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    passwordHash: row.password_hash,
+    createdAt: row.created_at,
+    lastLoginAt: row.last_login_at,
+    subscription: {
+      plan: row.plan,
+      status: row.subscription_status,
+      startedAt: row.subscription_started_at,
+      expiresAt: row.subscription_expires_at,
+      source: row.subscription_source,
+      note: row.subscription_note || '',
+    },
+  };
+}
+
 export function toPublicUser(rawUser) {
   return {
     id: rawUser.id,
@@ -147,7 +217,7 @@ export function toPublicUser(rawUser) {
   };
 }
 
-export function registerUser(configDir, { name, email, password }) {
+export async function registerUser(configDir, { name, email, password }) {
   const cleanEmail = normalizeEmail(email);
   const cleanName = String(name || '').trim().slice(0, 60);
   const cleanPass = String(password || '');
@@ -162,17 +232,54 @@ export function registerUser(configDir, { name, email, password }) {
     return { ok: false, status: 400, error: 'Mật khẩu cần ít nhất 6 ký tự.' };
   }
 
+  const now = new Date().toISOString();
+  const id = `usr_${crypto.randomBytes(8).toString('hex')}`;
+  const passwordHash = hashPassword(cleanPass);
+
+  const sb = getSupabaseConfig();
+  if (sb) {
+    try {
+      const inserted = await sbRequest(sb, '/app_users', {
+        method: 'POST',
+        prefer: 'return=representation',
+        body: {
+          id,
+          email: cleanEmail,
+          name: cleanName,
+          password_hash: passwordHash,
+          plan: 'free',
+          subscription_status: 'active',
+          subscription_started_at: null,
+          subscription_expires_at: null,
+          subscription_source: 'free',
+          subscription_note: '',
+          created_at: now,
+          last_login_at: now,
+        },
+      });
+      const row = Array.isArray(inserted) ? inserted[0] : inserted;
+      const user = toPublicUser(rowToRawUser(row));
+      const token = signAuthToken(user.id, user.email);
+      return { ok: true, status: 201, token, user };
+    } catch (err) {
+      if (err.code === '23505' || err.status === 409) {
+        return { ok: false, status: 409, error: 'Email này đã được đăng ký. Vui lòng đăng nhập.' };
+      }
+      console.error('[AuthStore/Supabase] register error:', err.message);
+      return { ok: false, status: 500, error: 'Không thể tạo tài khoản lúc này. Vui lòng thử lại.' };
+    }
+  }
+
   const db = readUsersDb(configDir);
   if (db.users.some((u) => normalizeEmail(u.email) === cleanEmail)) {
     return { ok: false, status: 409, error: 'Email này đã được đăng ký. Vui lòng đăng nhập.' };
   }
 
-  const now = new Date().toISOString();
   const newUser = {
-    id: `usr_${crypto.randomBytes(8).toString('hex')}`,
+    id,
     email: cleanEmail,
     name: cleanName,
-    passwordHash: hashPassword(cleanPass),
+    passwordHash,
     createdAt: now,
     lastLoginAt: now,
     subscription: {
@@ -192,12 +299,38 @@ export function registerUser(configDir, { name, email, password }) {
   return { ok: true, status: 201, token, user: toPublicUser(newUser) };
 }
 
-export function loginUser(configDir, { email, password }) {
+export async function loginUser(configDir, { email, password }) {
   const cleanEmail = normalizeEmail(email);
   const cleanPass = String(password || '');
 
   if (!isValidEmail(cleanEmail) || !cleanPass) {
     return { ok: false, status: 400, error: 'Vui lòng nhập đầy đủ email và mật khẩu.' };
+  }
+
+  const sb = getSupabaseConfig();
+  if (sb) {
+    try {
+      const rows = await sbRequest(
+        sb,
+        `/app_users?email=eq.${encodeURIComponent(cleanEmail)}&limit=1`
+      );
+      const row = Array.isArray(rows) ? rows[0] : null;
+      if (!row || !verifyPassword(cleanPass, row.password_hash)) {
+        return { ok: false, status: 401, error: 'Email hoặc mật khẩu chưa chính xác.' };
+      }
+      const now = new Date().toISOString();
+      await sbRequest(sb, `/app_users?id=eq.${encodeURIComponent(row.id)}`, {
+        method: 'PATCH',
+        body: { last_login_at: now },
+      });
+      row.last_login_at = now;
+      const user = toPublicUser(rowToRawUser(row));
+      const token = signAuthToken(user.id, user.email);
+      return { ok: true, status: 200, token, user };
+    } catch (err) {
+      console.error('[AuthStore/Supabase] login error:', err.message);
+      return { ok: false, status: 500, error: 'Không thể đăng nhập lúc này. Vui lòng thử lại.' };
+    }
   }
 
   const db = readUsersDb(configDir);
@@ -213,17 +346,50 @@ export function loginUser(configDir, { email, password }) {
   return { ok: true, status: 200, token, user: toPublicUser(found) };
 }
 
-export function getUserById(configDir, userId) {
+export async function getUserById(configDir, userId) {
+  const sb = getSupabaseConfig();
+  if (sb) {
+    try {
+      const rows = await sbRequest(
+        sb,
+        `/app_users?id=eq.${encodeURIComponent(userId)}&limit=1`
+      );
+      const row = Array.isArray(rows) ? rows[0] : null;
+      return row ? toPublicUser(rowToRawUser(row)) : null;
+    } catch (err) {
+      console.error('[AuthStore/Supabase] getUserById error:', err.message);
+      return null;
+    }
+  }
+
   const db = readUsersDb(configDir);
   const found = db.users.find((u) => u.id === userId);
   return found ? toPublicUser(found) : null;
 }
 
-export function updateUserName(configDir, userId, name) {
+export async function updateUserName(configDir, userId, name) {
   const cleanName = String(name || '').trim().slice(0, 60);
   if (!cleanName || cleanName.length < 2) {
     return { ok: false, status: 400, error: 'Tên hiển thị cần ít nhất 2 ký tự.' };
   }
+
+  const sb = getSupabaseConfig();
+  if (sb) {
+    try {
+      const updated = await sbRequest(sb, `/app_users?id=eq.${encodeURIComponent(userId)}`, {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: { name: cleanName },
+      });
+      const row = Array.isArray(updated) ? updated[0] : null;
+      if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản.' };
+      return { ok: true, status: 200, user: toPublicUser(rowToRawUser(row)) };
+    } catch (err) {
+      console.error('[AuthStore/Supabase] updateUserName error:', err.message);
+      return { ok: false, status: 500, error: 'Không thể cập nhật tên lúc này.' };
+    }
+  }
+
   const db = readUsersDb(configDir);
   const found = db.users.find((u) => u.id === userId);
   if (!found) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản.' };
@@ -232,30 +398,36 @@ export function updateUserName(configDir, userId, name) {
   return { ok: true, status: 200, user: toPublicUser(found) };
 }
 
-export function listUsersForAdmin(configDir) {
-  const db = readUsersDb(configDir);
-  const users = db.users
-    .map(toPublicUser)
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-  const stats = {
+function buildStats(users) {
+  return {
     total: users.length,
     proActive: users.filter((u) => u.subscription.plan !== 'free' && u.subscription.status === 'active').length,
     monthly: users.filter((u) => u.subscription.plan === 'monthly' && u.subscription.status === 'active').length,
     yearly: users.filter((u) => u.subscription.plan === 'yearly' && u.subscription.status === 'active').length,
     lifetime: users.filter((u) => u.subscription.plan === 'lifetime' && u.subscription.status === 'active').length,
   };
-  return { users, stats };
 }
 
-export function setUserSubscription(configDir, userId, { plan, days, note }) {
+export async function listUsersForAdmin(configDir) {
+  const sb = getSupabaseConfig();
+  if (sb) {
+    const rows = await sbRequest(sb, '/app_users?order=created_at.desc&limit=500');
+    const users = (Array.isArray(rows) ? rows : []).map((r) => toPublicUser(rowToRawUser(r)));
+    return { users, stats: buildStats(users), storage: 'supabase' };
+  }
+
+  const db = readUsersDb(configDir);
+  const users = db.users
+    .map(toPublicUser)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  return { users, stats: buildStats(users), storage: 'local' };
+}
+
+export async function setUserSubscription(configDir, userId, { plan, days, note, source, amountVnd }) {
   const cleanPlan = String(plan || '').trim().toLowerCase();
   if (!VALID_PLANS.includes(cleanPlan)) {
     return { ok: false, status: 400, error: 'Gói không hợp lệ (free, monthly, yearly, lifetime).' };
   }
-  const db = readUsersDb(configDir);
-  const found = db.users.find((u) => u.id === userId);
-  if (!found) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản.' };
 
   const now = new Date();
   let expiresAt = null;
@@ -267,19 +439,87 @@ export function setUserSubscription(configDir, userId, { plan, days, note }) {
     expiresAt = new Date(now.getTime() + d * 24 * 60 * 60 * 1000).toISOString();
   }
 
+  const startedAt = cleanPlan === 'free' ? null : now.toISOString();
+  const cleanSource = cleanPlan === 'free' ? 'free' : String(source || 'admin');
+  const cleanNote = String(note || '').trim().slice(0, 140);
+
+  const sb = getSupabaseConfig();
+  if (sb) {
+    try {
+      const updated = await sbRequest(sb, `/app_users?id=eq.${encodeURIComponent(userId)}`, {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: {
+          plan: cleanPlan,
+          subscription_status: 'active',
+          subscription_started_at: startedAt,
+          subscription_expires_at: expiresAt,
+          subscription_source: cleanSource,
+          subscription_note: cleanNote,
+        },
+      });
+      const row = Array.isArray(updated) ? updated[0] : null;
+      if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản.' };
+
+      // Record audit event for payment/subscription history
+      try {
+        await sbRequest(sb, '/subscription_events', {
+          method: 'POST',
+          body: {
+            user_id: userId,
+            plan: cleanPlan,
+            status: 'active',
+            source: cleanSource,
+            amount_vnd: Number(amountVnd) || 0,
+            note: cleanNote,
+          },
+        });
+      } catch {
+        // non-blocking audit log
+      }
+
+      return { ok: true, status: 200, user: toPublicUser(rowToRawUser(row)) };
+    } catch (err) {
+      console.error('[AuthStore/Supabase] setUserSubscription error:', err.message);
+      return { ok: false, status: 500, error: 'Không thể cập nhật gói lúc này.' };
+    }
+  }
+
+  const db = readUsersDb(configDir);
+  const found = db.users.find((u) => u.id === userId);
+  if (!found) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản.' };
+
   found.subscription = {
     plan: cleanPlan,
     status: 'active',
-    startedAt: cleanPlan === 'free' ? null : now.toISOString(),
+    startedAt,
     expiresAt,
-    source: cleanPlan === 'free' ? 'free' : 'admin',
-    note: String(note || '').trim().slice(0, 140),
+    source: cleanSource,
+    note: cleanNote,
   };
   writeUsersDb(configDir, db);
   return { ok: true, status: 200, user: toPublicUser(found) };
 }
 
-export function deleteUserById(configDir, userId) {
+export async function deleteUserById(configDir, userId) {
+  const sb = getSupabaseConfig();
+  if (sb) {
+    try {
+      const deleted = await sbRequest(sb, `/app_users?id=eq.${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        prefer: 'return=representation',
+      });
+      const rows = Array.isArray(deleted) ? deleted : [];
+      if (rows.length === 0) {
+        return { ok: false, status: 404, error: 'Không tìm thấy tài khoản.' };
+      }
+      return { ok: true, status: 200 };
+    } catch (err) {
+      console.error('[AuthStore/Supabase] deleteUserById error:', err.message);
+      return { ok: false, status: 500, error: 'Không thể xóa tài khoản lúc này.' };
+    }
+  }
+
   const db = readUsersDb(configDir);
   const before = db.users.length;
   db.users = db.users.filter((u) => u.id !== userId);

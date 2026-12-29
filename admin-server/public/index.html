@@ -1050,9 +1050,15 @@
                     </div>`;
                 }).join('');
 
+            const storageBadge = data.storage === 'supabase'
+              ? '<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#ECFDF5;color:#065F46">☁️ Supabase Postgres</span>'
+              : '<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#FEF3C7;color:#92400E">💾 Lưu cục bộ (chưa nối Supabase)</span>';
             body.innerHTML = `
               <div class="group">
-                <h3>Thống kê tài khoản</h3>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                  <h3 style="margin:0">Thống kê tài khoản</h3>
+                  ${storageBadge}
+                </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">
                   <div style="background:var(--bg);padding:8px;border-radius:10px"><b>${st.total}</b> Tổng user</div>
                   <div style="background:#ECFDF5;color:#065F46;padding:8px;border-radius:10px"><b>${st.proActive}</b> Pro hoạt động</div>

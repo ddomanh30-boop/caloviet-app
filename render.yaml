@@ -17,3 +17,9 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: AUTH_SECRET
+        sync: false
