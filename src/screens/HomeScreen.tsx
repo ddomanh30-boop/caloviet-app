@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { CalorieRing } from '../components/CalorieRing';
 import { CustomBlocksRenderer } from '../components/CustomBlocksRenderer';
+import { IosInstallBanner } from '../components/IosInstallBanner';
 import { MacroBar } from '../components/MacroBar';
 import { WaterCard } from '../components/WaterCard';
 import { useAppConfig } from '../context/AppConfigContext';
@@ -741,6 +742,8 @@ export function HomeScreen({
           </Text>
         </TouchableOpacity>
       </View>
+
+      <IosInstallBanner />
 
       <CustomBlocksRenderer screen="home" position="top" />
 

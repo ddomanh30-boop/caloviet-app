@@ -10,7 +10,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "admin": "node admin-server/server.mjs",
-    "build:web": "npx expo export --platform web --output-dir admin-server/app-dist",
+    "build:web": "npx expo export --platform web --output-dir admin-server/app-dist && node scripts/inject-pwa.mjs",
     "start:prod": "node admin-server/server.mjs",
     "build:apk": "npx --yes eas-cli build -p android --profile preview",
     "build:aab": "npx --yes eas-cli build -p android --profile production"

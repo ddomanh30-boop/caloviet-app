@@ -57,7 +57,7 @@ export function getHealthSyncAvailability(): HealthAvailability {
   if (Platform.OS === 'web') {
     return {
       supported: false,
-      reason: 'Đồng bộ Health Connect hoạt động trên ứng dụng Android (.apk / CH Play).',
+      reason: 'Đồng bộ sức khỏe (Health Connect) chạy trên ứng dụng Android. Apple Health sẽ có ở bản iOS trên App Store.',
     };
   }
   if (Platform.OS === 'ios') {
