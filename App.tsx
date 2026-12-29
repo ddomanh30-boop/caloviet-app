@@ -10,9 +10,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AuthModal, AuthModalMode } from './src/components/AuthModal';
 import { ExerciseModal } from './src/components/ExerciseModal';
 import { MealReviewModal } from './src/components/MealReviewModal';
+import { UpgradeModal } from './src/components/UpgradeModal';
 import { AppConfigProvider, useAppConfig } from './src/context/AppConfigContext';
+import { AuthProvider } from './src/context/AuthContext';
 import { VIETNAMESE_FOODS } from './src/data/vietnameseFoods';
 import { FoodLibraryScreen } from './src/screens/FoodLibraryScreen';
 import { FormCheckScreen } from './src/screens/FormCheckScreen';
@@ -122,6 +125,14 @@ function CaloVietMain() {
   const [editingEntry, setEditingEntry] = useState<MealEntry | null>(null);
   const [exerciseModalOpen, setExerciseModalOpen] = useState(false);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+
+  const openAuthModal = (mode: AuthModalMode = 'login') => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  };
 
   const effectiveSettings: AppSettings = useMemo(
     () => ({
@@ -472,6 +483,17 @@ function CaloVietMain() {
           onCancel={
             profile?.onboardingDone ? () => setShowOnboardingOverride(false) : undefined
           }
+          onOpenAuth={() => openAuthModal('login')}
+        />
+        <AuthModal
+          visible={authModalOpen}
+          initialMode={authModalMode}
+          onClose={() => setAuthModalOpen(false)}
+          onSuccess={(authedUser) => {
+            if (profile && !profile.name && authedUser.name) {
+              handleSaveProfile({ ...profile, name: authedUser.name });
+            }
+          }}
         />
       </>
     );
@@ -560,6 +582,8 @@ function CaloVietMain() {
             onLogWeight={handleLogWeight}
             onUpdateReminders={handleUpdateReminders}
             onResetOnboarding={() => setShowOnboardingOverride(true)}
+            onOpenAuth={openAuthModal}
+            onOpenUpgrade={() => setUpgradeModalOpen(true)}
           />
         )}
       </View>
@@ -664,6 +688,22 @@ function CaloVietMain() {
           />
         </View>
       </Modal>
+      <AuthModal
+        visible={authModalOpen}
+        initialMode={authModalMode}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={(authedUser) => {
+          if (profile && !profile.name && authedUser.name) {
+            handleSaveProfile({ ...profile, name: authedUser.name });
+          }
+        }}
+      />
+
+      <UpgradeModal
+        visible={upgradeModalOpen}
+        onClose={() => setUpgradeModalOpen(false)}
+        onRequireAuth={() => openAuthModal('register')}
+      />
     </View>
   );
 }
@@ -672,7 +712,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AppConfigProvider>
-        <CaloVietMain />
+        <AuthProvider>
+          <CaloVietMain />
+        </AuthProvider>
       </AppConfigProvider>
     </SafeAreaProvider>
   );

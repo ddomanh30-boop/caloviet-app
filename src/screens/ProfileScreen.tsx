@@ -10,12 +10,15 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AuthModalMode } from '../components/AuthModal';
 import { CustomBlocksRenderer } from '../components/CustomBlocksRenderer';
 import { useAppConfig } from '../context/AppConfigContext';
+import { useAuth } from '../context/AuthContext';
+import { formatExpiryVi, getPlanDisplayLabel } from '../services/authService';
 import { HealthSyncPrefs, getHealthSyncAvailability } from '../services/healthSyncService';
 import { SHADOW } from '../theme/colors';
 import { ReminderSettings, TabKey, UserProfile } from '../types';
-import { notify } from '../utils/dialog';
+import { confirmAction, notify } from '../utils/dialog';
 import {
   ACTIVITY_LABELS,
   PACE_LABELS,
@@ -33,6 +36,8 @@ interface ProfileScreenProps {
   onLogWeight: (dateKey: string, weightKg: number) => void;
   onUpdateReminders: (next: ReminderSettings) => Promise<boolean>;
   onResetOnboarding: () => void;
+  onOpenAuth: (mode: AuthModalMode) => void;
+  onOpenUpgrade: () => void;
 }
 
 export function ProfileScreen({
@@ -45,8 +50,11 @@ export function ProfileScreen({
   onLogWeight,
   onUpdateReminders,
   onResetOnboarding,
+  onOpenAuth,
+  onOpenUpgrade,
 }: ProfileScreenProps) {
   const { theme, content } = useAppConfig();
+  const { user, isLoggedIn, isPro, logout } = useAuth();
   const [newWeightText, setNewWeightText] = useState(String(profile.currentWeightKg));
   const [reminderBusy, setReminderBusy] = useState(false);
   const [healthBusy, setHealthBusy] = useState(false);
@@ -144,6 +152,150 @@ export function ProfileScreen({
             {profile.currentWeightKg} → {profile.targetWeightKg} kg
           </Text>
         </View>
+      </View>
+
+      {/* Account & Membership Card (Free / Monthly / Yearly / Lifetime) */}
+      <View
+        style={[
+          styles.card,
+          SHADOW.card,
+          {
+            backgroundColor: theme.surface,
+            borderColor: isPro ? theme.primary : theme.border,
+            borderRadius: theme.cardRadius,
+          },
+        ]}
+      >
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <Ionicons
+              name={isLoggedIn ? 'person-circle-outline' : 'log-in-outline'}
+              size={20}
+              color={theme.primaryDark}
+            />
+            <Text style={[styles.cardTitle, { color: theme.text }]}>
+              Tài khoản &amp; Gói thành viên
+            </Text>
+          </View>
+          {isLoggedIn && user && (
+            <View
+              style={[
+                styles.planBadge,
+                {
+                  backgroundColor: isPro ? theme.primary : theme.primarySoft,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.planBadgeText,
+                  { color: isPro ? '#FFFFFF' : theme.primaryDark },
+                ]}
+              >
+                {getPlanDisplayLabel(user.subscription.plan, user.subscription.status)}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {isLoggedIn && user ? (
+          <>
+            <View style={[styles.accountInfoBox, { backgroundColor: theme.background }]}>
+              <Text style={[styles.accountName, { color: theme.text }]}>{user.name}</Text>
+              <Text style={[styles.accountEmail, { color: theme.textSecondary }]}>
+                {user.email}
+              </Text>
+              {isPro && (
+                <Text style={[styles.accountMeta, { color: theme.primaryDark }]}>
+                  {user.subscription.plan === 'lifetime'
+                    ? '✓ Đã mở khóa trọn đời'
+                    : user.subscription.expiresAt
+                      ? `✓ Hiệu lực đến ${formatExpiryVi(user.subscription.expiresAt)}`
+                      : '✓ Đang hoạt động'}
+                </Text>
+              )}
+            </View>
+            <View style={styles.accountActionsRow}>
+              <TouchableOpacity
+                style={[
+                  styles.accountPrimaryBtn,
+                  { backgroundColor: theme.primary, borderRadius: theme.buttonRadius },
+                ]}
+                onPress={onOpenUpgrade}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="sparkles" size={15} color="#FFFFFF" />
+                <Text style={styles.accountPrimaryText}>
+                  {isPro ? 'Xem gói Pro' : 'Nâng cấp Pro'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.accountSecondaryBtn,
+                  {
+                    backgroundColor: theme.background,
+                    borderColor: theme.border,
+                    borderRadius: theme.buttonRadius,
+                  },
+                ]}
+                onPress={() =>
+                  confirmAction({
+                    title: 'Đăng xuất tài khoản?',
+                    message: 'Dữ liệu bữa ăn trên máy vẫn được giữ nguyên. Bạn có thể đăng nhập lại bất cứ lúc nào.',
+                    confirmText: 'Đăng xuất',
+                    destructive: true,
+                    onConfirm: () => {
+                      logout();
+                    },
+                  })
+                }
+              >
+                <Text style={[styles.accountSecondaryText, { color: theme.textSecondary }]}>
+                  Đăng xuất
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : (
+          <>
+            <Text style={[styles.accountGuestDesc, { color: theme.textSecondary }]}>
+              Đăng nhập hoặc tạo tài khoản miễn phí để lưu gói thành viên (Tháng · Năm · Trọn đời) trên mọi thiết bị.
+            </Text>
+            <View style={styles.accountActionsRow}>
+              <TouchableOpacity
+                style={[
+                  styles.accountPrimaryBtn,
+                  { backgroundColor: theme.primary, borderRadius: theme.buttonRadius },
+                ]}
+                onPress={() => onOpenAuth('login')}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.accountPrimaryText}>Đăng nhập</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.accountSecondaryBtn,
+                  {
+                    backgroundColor: theme.primarySoft,
+                    borderColor: theme.primaryBorder,
+                    borderRadius: theme.buttonRadius,
+                  },
+                ]}
+                onPress={() => onOpenAuth('register')}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.accountSecondaryText, { color: theme.primaryDark }]}>
+                  Tạo tài khoản
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity style={styles.previewProLink} onPress={onOpenUpgrade}>
+              <Text style={[styles.previewProText, { color: theme.primaryDark }]}>
+                Xem các gói Pro (Tháng · Năm · Trọn đời) →
+              </Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       {/* Weight-loss plan card */}
@@ -659,5 +811,73 @@ const styles = StyleSheet.create({
   noteText: {
     fontSize: 12.5,
     lineHeight: 19,
+  },
+  planBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  planBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  accountInfoBox: {
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  accountName: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  accountEmail: {
+    fontSize: 12.5,
+    marginTop: 2,
+  },
+  accountMeta: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 5,
+  },
+  accountGuestDesc: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  accountActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  accountPrimaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+  },
+  accountPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  accountSecondaryBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 11,
+    borderWidth: 1,
+  },
+  accountSecondaryText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  previewProLink: {
+    alignItems: 'center',
+    paddingTop: 10,
+  },
+  previewProText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
 });

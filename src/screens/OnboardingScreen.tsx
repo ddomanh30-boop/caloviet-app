@@ -25,6 +25,7 @@ interface OnboardingScreenProps {
   initialProfile?: UserProfile | null;
   onComplete: (profile: UserProfile) => void;
   onCancel?: () => void;
+  onOpenAuth?: () => void;
 }
 
 const TOTAL_STEPS = 4;
@@ -33,6 +34,7 @@ export function OnboardingScreen({
   initialProfile,
   onComplete,
   onCancel,
+  onOpenAuth,
 }: OnboardingScreenProps) {
   const insets = useSafeAreaInsets();
   const { theme, content } = useAppConfig();
@@ -133,10 +135,29 @@ export function OnboardingScreen({
         <CustomBlocksRenderer screen="onboarding" position="top" />
         {step === 1 && (
           <View>
-            <View style={[styles.brandBadge, { backgroundColor: theme.primarySoft }]}>
-              <Text style={[styles.brandBadgeText, { color: theme.primaryDark }]}>
-                🌿 {content.appName}
-              </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+              <View style={[styles.brandBadge, { backgroundColor: theme.primarySoft, marginBottom: 0 }]}>
+                <Text style={[styles.brandBadgeText, { color: theme.primaryDark }]}>
+                  🌿 {content.appName}
+                </Text>
+              </View>
+              {onOpenAuth && (
+                <TouchableOpacity
+                  onPress={onOpenAuth}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: theme.surface,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                  }}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.primaryDark }}>
+                    Đăng nhập
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
             <Text style={[styles.title, { color: theme.text }]}>{content.onboardingTitle}</Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>

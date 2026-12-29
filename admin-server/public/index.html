@@ -386,6 +386,7 @@
       <button class="rail-btn" data-tool="design"><span class="ri">🎨</span><span>Theme &amp; Màu</span></button>
       <button class="rail-btn" data-tool="layout"><span class="ri">🧩</span><span>Bố cục UX/UI</span></button>
       <button class="rail-btn" data-tool="data"><span class="ri">🍜</span><span>Món &amp; Huy chương</span></button>
+      <button class="rail-btn" data-tool="users"><span class="ri">👥</span><span>Người dùng</span></button>
       <button class="rail-btn" data-tool="system"><span class="ri">🤖</span><span>AI &amp; Hệ thống</span></button>
     </nav>
 
@@ -998,6 +999,111 @@
         body.querySelectorAll('[data-tg]').forEach((chk) => {
           chk.onchange = () => { config.ux[chk.dataset.tg][+chk.dataset.i].enabled = chk.checked; renderPhone(); };
         });
+        return;
+      }
+
+      if (activeTool === 'users') {
+        titleEl.textContent = '👥 Người dùng & Gói Pro';
+        subEl.textContent = 'Quản lý tài khoản đã đăng ký & kích hoạt gói Tháng / Năm / Trọn đời.';
+        body.innerHTML = `<div class="group"><p style="font-size:12px;color:var(--muted)">Đang tải danh sách tài khoản...</p></div>`;
+        (async () => {
+          try {
+            const resp = await fetch('/api/admin/users');
+            const data = await resp.json();
+            if (!data.ok) {
+              body.innerHTML = `<div class="group"><p style="font-size:12px;color:#DC2626">${esc(data.error || 'Không tải được danh sách.')}</p></div>`;
+              return;
+            }
+            const st = data.stats || { total: 0, proActive: 0, monthly: 0, yearly: 0, lifetime: 0 };
+            const planLabel = (sub) => {
+              if (!sub || sub.plan === 'free') return 'Miễn phí';
+              if (sub.status === 'expired') return 'Hết hạn Pro';
+              if (sub.plan === 'monthly') return 'Pro Tháng';
+              if (sub.plan === 'yearly') return 'Pro Năm';
+              if (sub.plan === 'lifetime') return 'Pro Trọn đời';
+              return sub.plan;
+            };
+            const listHtml = (data.users || []).length === 0
+              ? `<p style="font-size:12px;color:var(--muted)">Chưa có người dùng nào đăng ký tài khoản.</p>`
+              : data.users.map((u) => {
+                  const sub = u.subscription || { plan: 'free', status: 'active' };
+                  const isPro = sub.plan !== 'free' && sub.status === 'active';
+                  const expText = sub.plan === 'lifetime'
+                    ? 'Vĩnh viễn'
+                    : sub.expiresAt
+                      ? 'HSD: ' + new Date(sub.expiresAt).toLocaleDateString('vi-VN')
+                      : 'Miễn phí';
+                  return `
+                    <div class="group" style="margin-bottom:10px;padding:11px">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+                        <strong style="font-size:13px">${esc(u.name)}</strong>
+                        <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:${isPro ? '#059669' : '#E5E7EB'};color:${isPro ? '#fff' : '#374151'}">${esc(planLabel(sub))}</span>
+                      </div>
+                      <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">${esc(u.email)} · ${esc(expText)}</div>
+                      <div style="display:flex;flex-wrap:wrap;gap:5px">
+                        <button class="mini-btn" data-setplan="${esc(u.id)}" data-plan="free">Miễn phí</button>
+                        <button class="mini-btn" data-setplan="${esc(u.id)}" data-plan="monthly">+Tháng</button>
+                        <button class="mini-btn" data-setplan="${esc(u.id)}" data-plan="yearly">+Năm</button>
+                        <button class="mini-btn" style="background:#059669;color:#fff;border-color:#059669" data-setplan="${esc(u.id)}" data-plan="lifetime">Trọn đời</button>
+                        <button class="mini-btn" style="color:#DC2626" data-deluser="${esc(u.id)}">Xóa</button>
+                      </div>
+                    </div>`;
+                }).join('');
+
+            body.innerHTML = `
+              <div class="group">
+                <h3>Thống kê tài khoản</h3>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">
+                  <div style="background:var(--bg);padding:8px;border-radius:10px"><b>${st.total}</b> Tổng user</div>
+                  <div style="background:#ECFDF5;color:#065F46;padding:8px;border-radius:10px"><b>${st.proActive}</b> Pro hoạt động</div>
+                  <div style="background:var(--bg);padding:8px;border-radius:10px">Tháng: <b>${st.monthly}</b> · Năm: <b>${st.yearly}</b></div>
+                  <div style="background:var(--bg);padding:8px;border-radius:10px">Trọn đời: <b>${st.lifetime}</b></div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 8px">
+                <strong style="font-size:12.5px">Danh sách tài khoản</strong>
+                <button class="mini-btn" id="refreshUsersBtn">↻ Làm mới</button>
+              </div>
+              ${listHtml}`;
+
+            const refBtn = document.getElementById('refreshUsersBtn');
+            if (refBtn) refBtn.onclick = () => renderInspector();
+
+            body.querySelectorAll('[data-setplan]').forEach((b) => {
+              b.onclick = async () => {
+                const uid = b.getAttribute('data-setplan');
+                const plan = b.getAttribute('data-plan');
+                const r = await fetch(`/api/admin/users/${encodeURIComponent(uid)}/subscription`, {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ plan }),
+                });
+                const j = await r.json();
+                if (j.ok) {
+                  toast('✅ Đã cập nhật gói thành công!');
+                  renderInspector();
+                } else {
+                  toast('❌ ' + (j.error || 'Lỗi cập nhật'));
+                }
+              };
+            });
+
+            body.querySelectorAll('[data-deluser]').forEach((b) => {
+              b.onclick = async () => {
+                if (!confirm('Xóa tài khoản này?')) return;
+                const uid = b.getAttribute('data-deluser');
+                const r = await fetch(`/api/admin/users/${encodeURIComponent(uid)}`, { method: 'DELETE' });
+                const j = await r.json();
+                if (j.ok) {
+                  toast('Đã xóa tài khoản');
+                  renderInspector();
+                }
+              };
+            });
+          } catch (e) {
+            body.innerHTML = `<div class="group"><p style="font-size:12px;color:#DC2626">Lỗi tải danh sách người dùng.</p></div>`;
+          }
+        })();
         return;
       }
 

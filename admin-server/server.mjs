@@ -5,6 +5,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeFoodPhotoFree, isFreeVisionReady, warmupFreeVision } from './freeFoodVision.mjs';
+import {
+  deleteUserById,
+  getUserById,
+  listUsersForAdmin,
+  loginUser,
+  registerUser,
+  setUserSubscription,
+  updateUserName,
+  verifyAuthToken,
+} from './authStore.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -645,7 +655,7 @@ const server = http.createServer(async (req, res) => {
   if (method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     });
     res.end();
@@ -1147,6 +1157,86 @@ const server = http.createServer(async (req, res) => {
         model,
         reply: `${result.text} (${result.provider})`,
       });
+      return;
+    }
+
+    // ===== AUTH & SUBSCRIPTION API =====
+    if (urlPath === '/api/auth/register' && method === 'POST') {
+      const raw = await readRequestBody(req, 64 * 1024);
+      const body = JSON.parse(raw || '{}');
+      const result = registerUser(CONFIG_DIR, body);
+      sendJson(res, result.status, result.ok ? { ok: true, token: result.token, user: result.user } : { ok: false, error: result.error });
+      return;
+    }
+
+    if (urlPath === '/api/auth/login' && method === 'POST') {
+      const raw = await readRequestBody(req, 64 * 1024);
+      const body = JSON.parse(raw || '{}');
+      const result = loginUser(CONFIG_DIR, body);
+      sendJson(res, result.status, result.ok ? { ok: true, token: result.token, user: result.user } : { ok: false, error: result.error });
+      return;
+    }
+
+    if (urlPath === '/api/auth/me' && method === 'GET') {
+      const authHeader = String(req.headers.authorization || '');
+      const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const decoded = verifyAuthToken(bearer);
+      if (!decoded) {
+        sendJson(res, 401, { ok: false, error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' });
+        return;
+      }
+      const user = getUserById(CONFIG_DIR, decoded.sub);
+      if (!user) {
+        sendJson(res, 401, { ok: false, error: 'Tài khoản không tồn tại.' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, user });
+      return;
+    }
+
+    if (urlPath === '/api/auth/profile' && method === 'PUT') {
+      const authHeader = String(req.headers.authorization || '');
+      const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const decoded = verifyAuthToken(bearer);
+      if (!decoded) {
+        sendJson(res, 401, { ok: false, error: 'Vui lòng đăng nhập để cập nhật hồ sơ.' });
+        return;
+      }
+      const raw = await readRequestBody(req, 64 * 1024);
+      const body = JSON.parse(raw || '{}');
+      const result = updateUserName(CONFIG_DIR, decoded.sub, body.name);
+      sendJson(res, result.status, result.ok ? { ok: true, user: result.user } : { ok: false, error: result.error });
+      return;
+    }
+
+    if (urlPath === '/api/auth/logout' && method === 'POST') {
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    // ===== ADMIN USERS & SUBSCRIPTIONS API =====
+    if (urlPath === '/api/admin/users' && method === 'GET') {
+      if (!requireAdminAuth(req, res)) return;
+      const { users, stats } = listUsersForAdmin(CONFIG_DIR);
+      sendJson(res, 200, { ok: true, users, stats });
+      return;
+    }
+
+    const subMatch = urlPath.match(/^\/api\/admin\/users\/([^/]+)\/subscription$/);
+    if (subMatch && method === 'PUT') {
+      if (!requireAdminAuth(req, res)) return;
+      const raw = await readRequestBody(req, 64 * 1024);
+      const body = JSON.parse(raw || '{}');
+      const result = setUserSubscription(CONFIG_DIR, decodeURIComponent(subMatch[1]), body);
+      sendJson(res, result.status, result.ok ? { ok: true, user: result.user } : { ok: false, error: result.error });
+      return;
+    }
+
+    const delUserMatch = urlPath.match(/^\/api\/admin\/users\/([^/]+)$/);
+    if (delUserMatch && method === 'DELETE') {
+      if (!requireAdminAuth(req, res)) return;
+      const result = deleteUserById(CONFIG_DIR, decodeURIComponent(delUserMatch[1]));
+      sendJson(res, result.status, result.ok ? { ok: true } : { ok: false, error: result.error });
       return;
     }
 

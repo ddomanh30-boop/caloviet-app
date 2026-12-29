@@ -420,3 +420,25 @@ export interface RemoteAppConfig {
   managedFoods: VietnameseFoodItem[];
   achievements: AchievementItem[];
 }
+
+export type SubscriptionPlan = 'free' | 'monthly' | 'yearly' | 'lifetime';
+
+export type SubscriptionStatus = 'active' | 'expired' | 'cancelled';
+
+export interface UserSubscription {
+  plan: SubscriptionPlan;
+  status: SubscriptionStatus;
+  startedAt: string | null;
+  expiresAt: string | null;
+  source: string;
+  note?: string;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: string;
+  lastLoginAt: string;
+  subscription: UserSubscription;
+}

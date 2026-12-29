@@ -10,3 +10,4 @@ web-build/
 .env
 .env.*
 *.log
+admin-server/users.json
